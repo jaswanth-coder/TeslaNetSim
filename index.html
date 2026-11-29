@@ -501,6 +501,7 @@ function collapseAll() {
 <li><a href="#_eval_uw_funlab">Track 2: University of Washington EE 595 (Wireless Networks for 4G/5G)</a></li>
 <li><a href="#_eval_gatech_ece6110">Track 3: Georgia Tech ECE 6110 (Advanced Computer Networks Labs 1–4)</a></li>
 <li><a href="#_eval_snkas_basics">Track 4: Architectural Fundamentals & Traffic Control (Simon Kassing Guide)</a></li>
+<li><a href="#_eval_henderson_wifi">Track 5: IEEE/ACM Advanced Wi-Fi Simulations Masterclasses (Tom Henderson & Hao Yin)</a></li>
 </ul>
 </li>
 </ul>
@@ -7337,6 +7338,137 @@ Config::Connect ("/NodeList/*/$ns3::TrafficControlLayer/RootQueueDiscList/*/Drop
     <p><strong>Verification Question:</strong> Confirm that 100% of dropped packets trigger the <code>TrafficControlDropTrace</code> callback, while <code>NetDeviceDropTrace</code> reports 0 drops. Explain how this decoupled design mirrors the real Linux kernel network stack.</p>
   </div>
 </details>
+
+<!-- EVALUATION MODULE 5: TOM HENDERSON & HAO YIN WI-FI MASTERCLASSES -->
+<details class="module-card" id="_eval_henderson_wifi">
+  <summary class="module-summary">
+    <div><span class="module-badge" style="background: #0284c7;">Evaluation Track 5</span> IEEE/ACM Advanced Wi-Fi Simulations Masterclasses (Tom Henderson &amp; Hao Yin — UW / ns-3 Consortium)</div>
+    <span style="font-size: 14px; color: #64748b;">▼</span>
+  </summary>
+  <div class="module-body">
+    <div class="admonitionblock note" style="margin-bottom: 20px;">
+      <table><tr>
+        <td class="icon"><div class="title" style="color: #0284c7; font-weight: bold;">Official Citations &amp; Multimedia Resources</div></td>
+        <td class="content">
+          <strong>Presenters:</strong> Dr. Thomas R. Henderson (University of Washington, ns-3 Project Director &amp; Lead Architect) and Dr. Hao Yin (University of Washington).<br>
+          <em>These authoritative 3-hour masterclasses were delivered at flagship international networking conferences and cover the complete architectural evolution of ns-3's Wi-Fi module from DCF/EDCA up to Wi-Fi 6 (802.11ax) OFDMA.</em>
+          
+          <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #cbd5e1;">
+            <strong>1. Latin American Networking Conference (LANC 2022) — Tutorial 1:</strong>
+            <ul style="margin: 4px 0 8px 16px;">
+              <li><strong>Conference Portal:</strong> <a href="https://lanc.top/2022/tutorials-offered/" target="_blank" rel="noopener noreferrer">https://lanc.top/2022/tutorials-offered/</a></li>
+              <li>📄 <strong>Download Slides PDF:</strong> <a href="https://lanc.top/2022/wp-content/slides/LANC2022-Tutorial1-Slides.pdf" target="_blank" rel="noopener noreferrer">LANC2022-Tutorial1-Slides.pdf</a></li>
+              <li>🎥 <strong>Full 3-Hour Video Recording:</strong> <a href="https://jsu-my.sharepoint.com/:v:/g/personal/egamess_jsu_edu/EVYJ-6b0nXlPmY87CMrnpHABdfVnnCBwZuQlcfn9gCnf6Q?e=dFR5mh" target="_blank" rel="noopener noreferrer">Watch Recording (SharePoint / JSU)</a></li>
+            </ul>
+
+            <strong>2. ACM Southeast Conference (ACMSE 2022) — Tutorial 4:</strong>
+            <ul style="margin: 4px 0 0 16px;">
+              <li><strong>Conference Portal:</strong> <a href="https://acmse.net/2022/tutorials-offered/#tut-work04" target="_blank" rel="noopener noreferrer">https://acmse.net/2022/tutorials-offered/#tut-work04</a></li>
+              <li>📄 <strong>Download Slides PDF:</strong> <a href="https://acmse.net/2022/wp-content/slides/ACMSE2022-Tutorial4-Slides.pdf" target="_blank" rel="noopener noreferrer">ACMSE2022-Tutorial4-Slides.pdf</a></li>
+              <li>🎥 <strong>Video Recordings:</strong> <a href="https://jsu-my.sharepoint.com/:v:/g/personal/egamess_jsu_edu/ERa7h3WPuMlDmCSDfm_M2ZcB1ZxJEGXwutFnSP5mcDk8VA?e=7d4kPY" target="_blank" rel="noopener noreferrer">Part 1 Recording</a> | <a href="https://jsu-my.sharepoint.com/:v:/g/personal/egamess_jsu_edu/ETKVoIYeE4BArd3uaX2tSdUB9E-rRav8lTyU-b92FvASQQ?e=RWLnOV" target="_blank" rel="noopener noreferrer">Part 2 Recording</a></li>
+            </ul>
+          </div>
+        </td>
+      </tr></table>
+    </div>
+
+    <h3>Lab 5.1: IEEE 802.11 DCF vs. EDCA Quality of Service (QoS) Traffic Differentiation</h3>
+    <ul>
+      <li><strong>Objective:</strong> Master how modern 802.11e/n/ac/ax networks prioritize latency-critical voice and video streams over background bulk data transfers.</li>
+      <li><strong>The 4 EDCA Access Categories (ACs):</strong>
+        <div style="overflow-x: auto; margin: 10px 0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;">
+            <thead>
+              <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
+                <th style="padding: 6px 10px;">Access Category</th>
+                <th style="padding: 6px 10px;">Traffic Type</th>
+                <th style="padding: 6px 10px;">AIFSN</th>
+                <th style="padding: 6px 10px;">CWmin</th>
+                <th style="padding: 6px 10px;">CWmax</th>
+                <th style="padding: 6px 10px;">TXOP Limit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom: 1px solid #e2e8f0; background: #fef2f2;">
+                <td style="padding: 6px 10px; font-weight: bold; color: #b91c1c;">AC_VO</td>
+                <td style="padding: 6px 10px;">Voice (VoIP)</td>
+                <td style="padding: 6px 10px;">2</td>
+                <td style="padding: 6px 10px;">3</td>
+                <td style="padding: 6px 10px;">7</td>
+                <td style="padding: 6px 10px;">1.504 ms (Burst transmission)</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #e2e8f0; background: #fffbeb;">
+                <td style="padding: 6px 10px; font-weight: bold; color: #b45309;">AC_VI</td>
+                <td style="padding: 6px 10px;">Video Streaming</td>
+                <td style="padding: 6px 10px;">2</td>
+                <td style="padding: 6px 10px;">7</td>
+                <td style="padding: 6px 10px;">15</td>
+                <td style="padding: 6px 10px;">3.008 ms</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td style="padding: 6px 10px; font-weight: bold; color: #0369a1;">AC_BE</td>
+                <td style="padding: 6px 10px;">Best Effort (Web / HTTP)</td>
+                <td style="padding: 6px 10px;">3</td>
+                <td style="padding: 6px 10px;">15</td>
+                <td style="padding: 6px 10px;">1023</td>
+                <td style="padding: 6px 10px;">0 (Single frame only)</td>
+              </tr>
+              <tr>
+                <td style="padding: 6px 10px; font-weight: bold; color: #475569;">AC_BK</td>
+                <td style="padding: 6px 10px;">Background (Backups, Torrents)</td>
+                <td style="padding: 6px 10px;">7</td>
+                <td style="padding: 6px 10px;">15</td>
+                <td style="padding: 6px 10px;">1023</td>
+                <td style="padding: 6px 10px;">0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </li>
+      <li><strong>Canonical ns-3 Script:</strong> <code>examples/wireless/wifi-multi-tos.cc</code></li>
+      <li><strong>Hands-On Procedure:</strong>
+        <ol>
+          <li>Setup an Access Point and 4 Stations. Map each station's IP Type of Service (ToS / DiffServ) bits to an EDCA queue (using <code>Socket::SetIpTos</code>).</li>
+          <li>Transmit saturated UDP traffic on the Best Effort and Background queues.</li>
+          <li>At $t = 5\text{s}$, start a low-rate VoIP voice stream on <code>AC_VO</code>.</li>
+          <li>Observe that <code>AC_VO</code> experiences negligible packet delay and zero drops because its smaller AIFS (Arbitration Inter-Frame Space) and tiny contention window ($CW_{\min}=3$) guarantee channel access before Best Effort stations can count down their backoff counters!</li>
+        </ol>
+      </li>
+    </ul>
+
+    <h3>Lab 5.2: Wireless Ad-Hoc &amp; IEEE 802.11s Mesh Forwarding</h3>
+    <ul>
+      <li><strong>Objective:</strong> Compare unmanaged peer-to-peer Ad-Hoc networks with standardized IEEE 802.11s Mesh Point topologies.</li>
+      <li><strong>Canonical ns-3 Script:</strong> <code>examples/wireless/wifi-adhoc.cc</code> and <code>src/mesh/examples/mesh.cc</code></li>
+      <li><strong>Hands-On Procedure:</strong>
+        <ol>
+          <li>Deploy a linear 6-node topology where Node 0 wants to communicate with Node 5 through intermediate relays.</li>
+          <li>First, configure using <code>ns3::AdhocWifiMac</code> with OLSR routing. Measure convergence time and routing packet overhead.</li>
+          <li>Next, configure using <code>ns3::MeshWifiInterfaceMac</code> with the Hybrid Wireless Mesh Protocol (HWMP) and Airtime Link Metric.</li>
+          <li>Induce dynamic link degradation by introducing RF fading on Node 2. Observe how HWMP automatically discovers alternate routes through surrounding mesh peers.</li>
+        </ol>
+      </li>
+    </ul>
+
+    <h3>Lab 5.3: Wi-Fi 6 (802.11ax) High Efficiency (HE) &amp; Multi-User OFDMA Scheduling</h3>
+    <ul>
+      <li><strong>Objective:</strong> Analyze how Wi-Fi 6 replaces single-user carrier sensing contention with centralized Multi-User Orthogonal Frequency Division Multiple Access (MU-OFDMA).</li>
+      <li><strong>Key Technical Concept:</strong> Resource Units (RUs). A standard 20 MHz channel (242 subcarriers) is divided into smaller chunks (26, 52, or 106-tone RUs), allowing an AP to transmit to or receive from up to 9 client devices <em>simultaneously in the exact same time slot</em> via Trigger Frames (TF).</li>
+      <li><strong>Canonical ns-3 Script:</strong> <code>examples/wireless/wifi-he-network.cc</code></li>
+      <li><strong>Hands-On Procedure:</strong>
+        <ol>
+          <li>Configure a dense deployment with 1 AP and $N = 16$ active stations.</li>
+          <li>Run baseline simulation with Legacy Wi-Fi 5 (802.11ac) single-user contention (<code>WIFI_STANDARD_80211ac</code>). Measure channel collision overhead and backoff starvation.</li>
+          <li>Switch to Wi-Fi 6 (<code>WIFI_STANDARD_80211ax</code>) and configure <code>HeFrameExchangeManager</code> with Multi-User scheduler:
+            <pre><code class="language-cpp">Config::SetDefault ("ns3::WifiDefaultAssocManager::MaxSubcarrierAllocation", UintegerValue (26));</code></pre>
+          </li>
+          <li>Measure the throughput and latency distribution. Show that under heavy client density, OFDMA reduces latency variance by over 70% compared to legacy CSMA/CA.</li>
+        </ol>
+      </li>
+    </ul>
+  </div>
+</details>
+
 
 </div>
 </div>
