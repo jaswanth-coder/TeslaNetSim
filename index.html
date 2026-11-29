@@ -454,7 +454,7 @@ function collapseAll() {
 <li><a href="#_ns3_intro"><strong>Introduction to ns-3: Foundations, Installation & Developer Flow</strong></a>
 <ul class="sectlevel2">
 <li><a href="#_intro_what_is">What is ns-3, Core Philosophy & Official Portals</a></li>
-<li><a href="#_intro_install">Installing Latest ns-3.45 on Linux (Prerequisites & Build)</a></li>
+<li><a href="#_intro_install">Installing Latest ns-3 on Linux (Prerequisites, C++20/C++23 & Build)</a></li>
 <li><a href="#_intro_ns3_concepts">Conceptual Foundations: State, Events, Nodes & The Linux Model</a></li>
 <li><a href="#_intro_examples">Anatomy of the examples/ Directory & Running first.cc</a></li>
 <li><a href="#_intro_scratch">The Developer's Workflow: Creating & Running Scripts in scratch/</a></li>
@@ -1340,7 +1340,7 @@ Inspecting Read-Only: Ethernet Payload [Modified in Original]</code></pre>
 
     <h4>The Three Disasters of Manual Heap Management</h4>
     <ol>
-      <li><strong>Memory Leak:</strong> If you allocate memory with <code>new</code> and lose the pointer without calling <code>delete</code>, that chunk of RAM stays occupied forever until the computer reboots. In an overnight 12-hour simulation, memory leaks will eat up all 32 GB of RAM and crash the machine.</li>
+      <li><strong>Memory Leak:</strong> If you allocate memory with <code>new</code> and lose the pointer without calling <code>delete</code>, that memory remains allocated until the process terminates. In an overnight 12-hour simulation, accumulating leaked memory will exhaust system RAM, causing the operating system to invoke the Out-Of-Memory (OOM) killer to terminate your simulation.</li>
       <li><strong>Dangling Pointer:</strong> If you call <code>delete ptr;</code>, the memory is released back to the operating system. If you try to read <code>*ptr</code> afterward, you are reading "dead" memory.</li>
       <li><strong>Double Free:</strong> Calling <code>delete ptr;</code> twice on the exact same address causes an instant fatal abort: <code>double free or corruption (fasttop)</code>.</li>
     </ol>
@@ -1524,7 +1524,7 @@ class WifiNetDevice : public NetDevice { /* Adds radio frequency, antennas, MCS 
         <td class="content">
           Whenever a base class contains any <code>virtual</code> functions, its destructor <strong>MUST be declared virtual</strong>: <code>virtual ~NetDevice() = default;</code>.
           <br><br>
-          If you delete a child object through a base pointer (<code>NetDevice* dev = new WifiNetDevice(); delete dev;</code>) and the base destructor is NOT virtual, the computer will ONLY run the base destructor. The child's destructor will never execute, leaking all Wi-Fi antenna buffers and radio states in memory!
+          If you delete a child object through a base pointer (<code>NetDevice* dev = new WifiNetDevice(); delete dev;</code>) and the base destructor is NOT virtual, the C++ standard defines this as <strong>Undefined Behavior (UB)</strong> ([expr.delete] p3). The compiler may omit the child destructor, corrupt the heap, or crash!
         </td>
       </tr></table>
     </div>
@@ -1769,9 +1769,9 @@ bool canDecode = isSignalDecodable(15.0); // Returns true</code></pre>
       <br>
       Notice how every single advanced feature in the following modules directly builds upon what you just learned:
       <ul style="margin-top: 8px; margin-bottom: 0;">
-        <li><strong><code>Ptr&lt;T&gt;</code> (Module 11)</strong>: Directly builds on Lesson 0.6 (Pointers), Lesson 0.8 (Heap allocation), and Lesson 0.12 (RAII). ns-3 uses <code>Ptr&lt;T&gt;</code> so you never have to call <code>delete</code>!</li>
-        <li><strong><code>MakeCallback&lt;T&gt;()</code> (Module 12)</strong>: Directly builds on Lesson 0.5 (Functions) and Lesson 0.12 (Lambdas), allowing ns-3 to connect packet events to simulation triggers.</li>
-        <li><strong><code>Object</code> and <code>TypeId</code> (Module 12 &amp; Part IV)</strong>: Directly builds on Lesson 0.10 (Inheritance, Polymorphism, and Vtables) to let you extend Wi-Fi 7 and Wi-Fi 8 MAC and PHY models cleanly.</li>
+        <li><strong><code>Ptr&lt;T&gt;</code> (Optional Foundation B)</strong>: Directly builds on Lesson 0.6 (Pointers), Lesson 0.8 (Heap allocation), and Lesson 0.12 (RAII). ns-3 uses <code>Ptr&lt;T&gt;</code> so you never have to call <code>delete</code>!</li>
+        <li><strong><code>MakeCallback&lt;T&gt;()</code> (Optional Foundation C)</strong>: Directly builds on Lesson 0.5 (Functions) and Lesson 0.12 (Lambdas), allowing ns-3 to connect packet events to simulation triggers.</li>
+        <li><strong><code>Object</code> and <code>TypeId</code> (Optional Foundation C &amp; Part IV)</strong>: Directly builds on Lesson 0.10 (Inheritance, Polymorphism, and Vtables) to let you extend Wi-Fi 7 and Wi-Fi 8 MAC and PHY models cleanly.</li>
       </ul>
     </div>
   </div>
@@ -1782,7 +1782,7 @@ bool canDecode = isSignalDecodable(15.0); // Returns true</code></pre>
 <!-- MODULE 10 -->
 <details class="module-card" open id="_cpp_mod1_smart_pointers">
   <summary class="module-summary">
-    <div><span class="module-badge" style="background: #475569;">Optional</span> Memory Management & Ptr&lt;T&gt; Internals</div>
+    <div><span class="module-badge" style="background: #475569;">Foundation B</span> Memory Management &amp; Ptr&lt;T&gt; Internals</div>
     <span style="font-size: 14px; color: #64748b;">▼</span>
   </summary>
   <div class="module-body">
@@ -1809,8 +1809,10 @@ bool canDecode = isSignalDecodable(15.0); // Returns true</code></pre>
       <strong>The Library Book Analogy:</strong> Think of a shared library book with an internal checkout stamp counter. When the book is placed on the shelf, its counter is 1. When Borrower Alice checks it out, the counter increments to 2. When Borrower Bob also borrows it for a joint project, the counter becomes 3. When Alice returns it, the counter decrements to 2. When Bob returns it, the counter decrements to 1. When the library decides to retire the book and removes its own reference, the counter drops to <strong>0</strong>. The exact instant the counter reaches 0, the book is safely recycled.
     </blockquote>
 
-    <h3>11.3 Why ns-3 Uses <code>Ptr&lt;T&gt;</code> Instead of <code>std::shared_ptr&lt;T&gt;</code></h3>
-    <p>Modern C++ includes <code>std::shared_ptr&lt;T&gt;</code>, so why did the ns-3 architects create their own custom pointer? The answer is <strong>CPU cache locality and memory fragmentation</strong>:</p>
+    <h3>11.3 Why ns-3 Uses <code>Ptr&lt;T&gt;</code> (Intrusive Reference Counting)</h3>
+    <p>Modern C++ includes <code>std::shared_ptr&lt;T&gt;</code> (which, with <code>std::make_shared</code>, also allocates a single chunk). So why does ns-3 use its own <code>Ptr&lt;T&gt;</code>? 
+    First, <strong>ns-3 predates C++11</strong> (ns-3 development began in 2006 before <code>std::shared_ptr</code> was standardized). 
+    Second, <code>Ptr&lt;T&gt;</code> implements <strong>Intrusive Reference Counting</strong> (where <code>m_count</code> is an embedded member of the object itself via <code>SimpleRefCount</code>). This enables constructing a smart pointer from a raw pointer at any time without creating duplicate control blocks, facilitates fast casting via <code>DynamicCast&lt;T&gt;()</code>, avoids atomic synchronization overhead in the single-threaded event loop, and integrates tightly with ns-3's object aggregation system.</p>
 
     <!-- SVG 2: std::shared_ptr vs ns3::Ptr Memory Layout -->
     <div style="margin: 28px 0; text-align: center;">
@@ -1839,7 +1841,7 @@ bool canDecode = isSignalDecodable(15.0); // Returns true</code></pre>
           <!-- Arrows -->
           <path d="M 120 60 L 175 65" stroke="#ef4444" stroke-width="1.5" marker-end="url(#arrow-red)"/>
           <path d="M 120 75 L 175 145" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
-          <text x="185" y="195" text-anchor="middle" font-size="9" font-style="italic" fill="#dc2626">⚠️ 2 separate heap allocations = Cache misses & memory overhead</text>
+          <text x="185" y="195" text-anchor="middle" font-size="9" font-style="italic" fill="#dc2626">⚠️ 2 separate heap allocations = Cache misses &amp; memory overhead</text>
         </g>
 
         <!-- Right: ns3::Ptr -->
@@ -1866,7 +1868,7 @@ bool canDecode = isSignalDecodable(15.0); // Returns true</code></pre>
 
           <!-- Single Arrow -->
           <path d="M 120 85 L 170 85" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-          <text x="187" y="195" text-anchor="middle" font-size="9" font-style="italic" fill="#15803d">✓ 1 contiguous allocation = Peak CPU L1 cache speed & zero bloat</text>
+          <text x="187" y="195" text-anchor="middle" font-size="9" font-style="italic" fill="#15803d">✓ 1 contiguous allocation = Peak CPU L1 cache speed &amp; zero bloat</text>
         </g>
 
         <defs>
@@ -1885,31 +1887,37 @@ bool canDecode = isSignalDecodable(15.0); // Returns true</code></pre>
     </div>
 
     <h3>11.4 Step-by-Step Memory Lifecycle of an ns-3 Object</h3>
-    <p>To see intrusive reference counting in action, let us trace four distinct time stages in code:</p>
-    <pre><code class="language-cpp">// Stage 1: Heap allocation
-Ptr&lt;Node&gt; n1 = CreateObject&lt;Node&gt;(); // Heap allocation: m_count initialized to 1
+    <p>To see intrusive reference counting in action, let us trace how reference counting operates on a custom class deriving from <code>SimpleRefCount</code>:</p>
+    <pre><code class="language-cpp">// Example with a reference-counted buffer object:
+// Stage 1: Heap allocation
+Ptr&lt;MyBuffer&gt; b1 = Create&lt;MyBuffer&gt;(); // m_count initialized to 1
 
 // Stage 2: Assignment / Copying
-Ptr&lt;Node&gt; n2 = n1;                  // Copy constructor: increments m_count to 2
-NodeContainer container;
-container.Add(n1);                  // Container stores its own Ptr: m_count increments to 3
+Ptr&lt;MyBuffer&gt; b2 = b1;                 // Copy constructor: increments m_count to 2
+std::vector&lt;Ptr&lt;MyBuffer&gt;&gt; vec;
+vec.push_back(b1);                     // Vector stores its own Ptr: m_count increments to 3
 
 // Stage 3: Scope Termination
 {
-    Ptr&lt;Node&gt; temp = n1;            // m_count increments to 4
-}                                   // temp goes out of scope: destructor calls Unref() -> m_count drops back to 3
+    Ptr&lt;MyBuffer&gt; temp = b1;           // m_count increments to 4
+}                                      // temp goes out of scope: destructor calls Unref() -> m_count drops to 3
 
-// Stage 4: Deletion
-n2 = 0;                             // n2 reset: m_count drops to 2
-n1 = 0;                             // n1 reset: m_count drops to 1
-container.Clear();                  // container destroyed: m_count drops to 0 -> delete this!</code></pre>
+// Stage 4: Deletion & Cleanup
+b2 = nullptr;                          // b2 reset: m_count drops to 2
+b1 = nullptr;                          // b1 reset: m_count drops to 1
+vec.clear();                           // vector cleared: m_count reaches 0 -> delete this automatically!
+
+// Important Architectural Note on Node Lifecycle:
+// When CreateObject&lt;Node&gt;() is called, ns-3 automatically adds the node to the global
+// NodeList (NodeList::Add(node)), which increments the node's reference count.
+// Nodes remain alive until Simulator::Destroy() clears the global NodeList.</code></pre>
 
     <!-- SVG 1: Step-by-Step Reference Count State Machine -->
     <div style="margin: 28px 0; text-align: center;">
       <svg viewBox="0 0 820 330" width="100%" height="330" xmlns="http://www.w3.org/2000/svg" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
         <!-- Header -->
         <rect x="0" y="0" width="820" height="38" fill="#2c3e50" rx="8" ry="8"/>
-        <text x="410" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Step-by-Step Hardware Stack & Heap Lifecycle of Ptr&lt;Node&gt;</text>
+        <text x="410" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Step-by-Step Hardware Stack &amp; Heap Lifecycle of Ptr&lt;Node&gt;</text>
         
         <!-- Step 1 -->
         <g transform="translate(15, 52)">
@@ -2253,9 +2261,14 @@ int main ()
           <td class="tableblock halign-left">When the listener is a simple global function without state or internal class variables.</td>
         </tr>
         <tr>
-          <td class="tableblock halign-left"><strong>C++ Member Method</strong></td>
+          <td class="tableblock halign-left"><strong>C++ Member Method (Raw Pointer)</strong></td>
           <td class="tableblock halign-left"><code>MakeCallback (&amp;MyClass::OnEvent, this)</code></td>
-          <td class="tableblock halign-left">When the listener needs access to instance variables (e.g., updating packet counts in <code>this-&gt;m_totalBytes</code>). Automatically manages <code>Ptr</code> lifetime.</td>
+          <td class="tableblock halign-left">Passes raw <code>this</code>. ⚠️ <em>Caution:</em> Does <strong>not</strong> increment reference count! If the object is deleted before the callback fires, invoking it causes a dangling-pointer crash.</td>
+        </tr>
+        <tr>
+          <td class="tableblock halign-left"><strong>C++ Member Method (Smart Pointer)</strong></td>
+          <td class="tableblock halign-left"><code>MakeCallback (&amp;MyClass::OnEvent, Ptr&lt;MyClass&gt; (this))</code></td>
+          <td class="tableblock halign-left">Passes smart pointer <code>Ptr&lt;T&gt;</code>. Increments reference count and guarantees object lifetime until the callback is deleted or executed.</td>
         </tr>
       </tbody>
     </table>
@@ -2344,12 +2357,14 @@ public:
       .AddConstructor&lt;BatteryComponent&gt; ();
     return tid;
   }
-  BatteryComponent () : m_joules (1000.0) {}
+  BatteryComponent () : m_joules (1000.0), m_lowBatteryWarned (false) {}
 
   void DrainBattery (double amount) {
     m_joules -= amount;
     std::cout &lt;&lt; "  [Battery] Drained " &lt;&lt; amount &lt;&lt; " J. Remaining: " &lt;&lt; m_joules &lt;&lt; " J\n";
-    if (m_joules &lt;= 500.0 &amp;&amp; !m_lowBatteryCallback.IsNull ()) {
+    // Edge-triggered: fire warning once when level drops below 500 J threshold
+    if (m_joules &lt;= 500.0 &amp;&amp; !m_lowBatteryWarned &amp;&amp; !m_lowBatteryCallback.IsNull ()) {
+      m_lowBatteryWarned = true;
       m_lowBatteryCallback (m_joules); // Invoke callback!
     }
   }
@@ -2360,6 +2375,7 @@ public:
 
 private:
   double m_joules;
+  bool m_lowBatteryWarned;
   Callback&lt;void, double&gt; m_lowBatteryCallback;
 };
 
@@ -2387,7 +2403,7 @@ int main ()
   
   // Query battery back from Node using GetObject&lt;T&gt;()!
   Ptr&lt;BatteryComponent&gt; queriedBattery = node-&gt;GetObject&lt;BatteryComponent&gt; ();
-  NS_ASSERT (queriedBattery != 0); // Verify component was found
+  NS_ASSERT (queriedBattery != nullptr); // Modern ptr.h requires nullptr or boolean check
 
   // Hook PowerManager::OnLowBatteryWarning as the callback target
   queriedBattery-&gt;SetLowBatteryCallback (
@@ -2454,7 +2470,7 @@ int main ()
           <td class="tableblock halign-left"><strong>L63</strong></td>
           <td class="tableblock halign-left"><code>Simulator::Schedule (Seconds (1.0), &amp;BatteryComponent::DrainBattery, queriedBattery, 300.0);</code></td>
           <td class="tableblock halign-left">Schedules future event in simulation clock.</td>
-          <td class="tableblock halign-left">Wraps the method call and arguments into an <code>EventImpl</code>, assigns execution timestamp $t = 1.0	ext{s}$, and inserts it into the DES binary heap priority queue.</td>
+          <td class="tableblock halign-left">Wraps the method call and arguments into an <code>EventImpl</code>, assigns execution timestamp $t = 1.0	ext{s}$, and inserts it into the time-ordered DES event list (default: MapScheduler Red-Black tree).</td>
         </tr>
         <tr>
           <td class="tableblock halign-left"><strong>L64</strong></td>
@@ -2469,11 +2485,11 @@ int main ()
     <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 16px; margin-top: 15px;">
       <p style="font-weight: bold; color: #1e293b; margin-top: 0;">Conceptual Checkpoint for Students:</p>
       <ol style="margin-bottom: 0;">
-        <li><strong>Question 1:</strong> If you pass <code>Ptr&lt;Node&gt;</code> by value 10,000,000 times inside a tight routing loop, what is the performance impact compared to passing <code>const Ptr&lt;Node&gt;&amp;</code>?
-          <br><span style="color: #64748b; font-size: 13px;"><em>Answer hint:</em> Every value copy triggers atomic CPU instructions (<code>lock xadd</code>) to increment and decrement <code>m_count</code>, degrading CPU pipeline efficiency. Const reference passes an 8-byte pointer without touching memory count.</span>
+        <li><strong>Question 1:</strong> Does ns-3's <code>SimpleRefCount</code> use atomic CPU instructions (like <code>lock xadd</code>)? What is the overhead of passing <code>Ptr&lt;Node&gt;</code> by value compared to <code>const Ptr&lt;Node&gt;&amp;</code>?
+          <br><span style="color: #64748b; font-size: 13px;"><em>Answer:</em> <code>SimpleRefCount</code> uses a plain, non-atomic <code>mutable uint32_t m_count</code> (since the core ns-3 DES loop is single-threaded). Passing by value still incurs copy-constructor overhead (incrementing and decrementing <code>m_count</code> and dirtying CPU cache lines), whereas <code>const Ptr&lt;Node&gt;&amp;</code> passes an 8-byte pointer directly without modifying refcount.</span>
         </li>
-        <li style="margin-top: 10px;"><strong>Question 2:</strong> What will <code>node-&gt;GetObject&lt;WifiNetDevice&gt;()</code> return if you forgot to install a Wi-Fi device on that node?
-          <br><span style="color: #64748b; font-size: 13px;"><em>Answer hint:</em> It returns a null smart pointer (<code>Ptr&lt;WifiNetDevice&gt; (0)</code>). Always check <code>if (dev != 0)</code> or use <code>NS_ASSERT(dev != 0)</code> before dereferencing!</span>
+        <li style="margin-top: 10px;"><strong>Question 2:</strong> What does <code>node-&gt;GetObject&lt;WifiNetDevice&gt;()</code> return if you installed a Wi-Fi device on that node?
+          <br><span style="color: #64748b; font-size: 13px;"><em>Answer:</em> It returns <code>nullptr</code>! <code>NetDevice</code>s are <strong>not aggregated</strong> to the <code>Node</code>; they are stored in the internal <code>m_devices</code> vector. To access devices, use <code>node-&gt;GetDevice(i)</code> (e.g. <code>Ptr&lt;WifiNetDevice&gt; dev = DynamicCast&lt;WifiNetDevice&gt;(node-&gt;GetDevice(0));</code>) and check <code>if (dev)</code> or <code>NS_ASSERT(dev != nullptr)</code>. Modern ns-3 disallows comparisons against literal <code>0</code>.</span>
         </li>
       </ol>
     </div>
@@ -2538,8 +2554,17 @@ int main ()
     <!-- SUBSECTION 2: INSTALLATION -->
     <h3 id="_intro_install">2. Installing the Latest Version of ns-3 on Linux (Ubuntu/Debian)</h3>
     <p>
-      ns-3 uses <strong>CMake</strong> and <strong>Ninja</strong> (or Make) as its build orchestration system. Follow this battle-tested step-by-step pipeline to install the latest <code>ns-3.45</code> release cleanly:
+      ns-3 uses <strong>CMake</strong> and <strong>Ninja</strong> (or Make) as its build orchestration system. Check the official nsnam release portal (<a href="https://www.nsnam.org/releases/latest" target="_blank" rel="noopener noreferrer">https://www.nsnam.org/releases/latest</a>) for the latest release (e.g. <code>ns-3.49</code> or current stable). Follow this battle-tested step-by-step pipeline to install ns-3 cleanly:
     </p>
+
+    <div class="admonitionblock note" style="margin-bottom: 16px;">
+      <table><tr>
+        <td class="icon"><div class="title" style="color: #186d7a; font-weight: bold;">C++ Standard Requirements</div></td>
+        <td class="content">
+          <strong>C++ Standard:</strong> ns-3.45 requires <strong>C++20</strong> (enforced in <code>build-support/macros-and-definitions.cmake</code>), and current development (<code>ns-3-dev</code> / ns-3.49+) requires <strong>C++23</strong>. Ensure your host compiler supports C++20/C++23 (e.g. GCC 11+ or Clang 13+). (The standalone introductory C++ exercises in Optional Foundation A can be compiled with <code>-std=c++17</code> or <code>-std=c++20</code>, but ns-3 itself strictly mandates C++20/C++23).
+        </td>
+      </tr></table>
+    </div>
 
     <h4>Step 2.1: Install System Compiler & Library Prerequisites</h4>
     <p>Open your Linux terminal and execute:</p>
@@ -2547,8 +2572,11 @@ int main ()
 sudo apt install -y build-essential gcc g++ cmake ninja-build git   python3 python3-dev pkg-config sqlite3 libsqlite3-dev libxml2 libxml2-dev   libgsl-dev libgtk-3-dev tcpdump wireshark</code></pre>
 
     <h4>Step 2.2: Download & Extract the Official ns-allinone Tarball</h4>
-    <p>The <code>ns-allinone</code> release package bundles the ns-3 core engine, NetAnim visualizer, and pybindgen together:</p>
-    <pre><code class="language-bash"># Create a directory and download ns-allinone-3.45
+    <p>
+      nsnam distributes two types of archives: <code>ns-3.nn.tar.bz2</code> (ns-3 core source only) and <code>ns-allinone-3.nn.tar.bz2</code> (which bundles the ns-3 core engine, the NetAnim visualizer, and selected companion tools).
+      <em>Note:</em> <code>pybindgen</code> was retired when Python bindings transitioned to <code>cppyy</code> in ns-3.37.
+    </p>
+    <pre><code class="language-bash"># Create a directory and download the release tarball (example shown for ns-allinone-3.45; check /releases/latest for current)
 mkdir -p ~/ns3-workspace && cd ~/ns3-workspace
 wget https://www.nsnam.org/releases/ns-allinone-3.45.tar.bz2
 
@@ -2558,10 +2586,10 @@ cd ns-allinone-3.45/ns-3.45/</code></pre>
 
     <h4>Step 2.3: Configure the Build Environment</h4>
     <p>In ns-3, we configure the project using the custom Python frontend script <code>./ns3</code>:</p>
-    <pre><code class="language-bash"># Configuration Profile 1: Debug Mode (Recommended for learning & debugging assertions)
+    <pre><code class="language-bash"># Configuration Profile 1: Debug Mode (Recommended for learning: keeps NS_LOG and NS_ASSERT active)
 ./ns3 configure --build-profile=debug --enable-examples --enable-tests
 
-# Configuration Profile 2: Optimized Mode (For high-speed batch sweeps, runs 5x-10x faster)
+# Configuration Profile 2: Optimized Mode (For large batch sweeps: compiles out NS_LOG and asserts for maximum execution speed)
 # ./ns3 configure --build-profile=optimized --enable-examples</code></pre>
 
     <h4>Step 2.4: Compile the Simulator</h4>
@@ -2592,23 +2620,27 @@ cd ns-allinone-3.45/ns-3.45/</code></pre>
       Beginners often assume that a network simulator calculates physics continuously like a video game (e.g. running 60 frames per second). But in computer networks, wireless radio signals and packets move at the speed of light—a packet takes mere microseconds to traverse a link. If a simulator calculated every microsecond sequentially, a 10-second simulation would take hours to run!
     </p>
     <p>
-      Instead, ns-3 is a <strong>Discrete-Event Simulator (DES)</strong>. Nothing happens in the simulator unless an <em>Event</em> occurs (such as a packet arriving, a timer expiring, or a Wi-Fi backoff ending). The simulator maintains an <strong>Event Queue</strong> ordered by time and simply jumps from event to event, skipping empty time periods instantly!
+      Instead, ns-3 is a <strong>Discrete-Event Simulator (DES)</strong>. Nothing happens in the simulator unless an <em>Event</em> occurs (such as a packet arriving, a timer expiring, or a Wi-Fi backoff ending). The simulator maintains a time-ordered <strong>Event List</strong> and simply jumps from event to event, skipping empty time periods instantly!
     </p>
 
     <div style="background: rgba(15, 23, 42, 0.95); border-radius: 6px; padding: 16px; margin: 16px 0; border: 1px solid #334155;">
-      <div style="font-size: 11px; color: #38bdf8; font-weight: bold; margin-bottom: 8px;">THE DISCRETE-EVENT ENGINE PSEUDO-CODE (Simon Kassing Model):</div>
+      <div style="font-size: 11px; color: #38bdf8; font-weight: bold; margin-bottom: 8px;">THE DISCRETE-EVENT ENGINE PSEUDO-CODE (Simon Kassing Model & Scheduler Mechanics):</div>
       <pre style="margin: 0; background: transparent; padding: 0;"><code style="color: #f8fafc; font-family: monospace; font-size: 12px; line-height: 1.5;">initial state S;
-event_queue Q; // Priority queue of events ordered by timestamp T
+event_list Q; // Time-ordered scheduler list (default: MapScheduler using std::map Red-Black tree)
 
 insert_first_events(Q);
 current_simulation_time = 0;
 
 while (Q.not_empty()) {
-    next_event = Q.pop();               // Grab the event with the lowest timestamp T
+    next_event = Q.pop();                   // Grab the event with the lowest timestamp T
     current_simulation_time = next_event.T; // Simulation time hops instantly forward!
-    next_event.execute();               // Executes C++ callback, modifies state, schedules future events into Q
+    next_event.execute();                   // Executes C++ callback, modifies state, schedules future events into Q
 }</code></pre>
     </div>
+
+    <p>
+      <strong>Event Scheduler Mechanics:</strong> In ns-3, the event list is managed by an event scheduler class. The default is <code>MapScheduler</code>, backed by a C++ <code>std::map</code> Red-Black tree with (\log N)$ insertion. Alternative schedulers include <code>ListScheduler</code>, <code>CalendarScheduler</code>, and <code>HeapScheduler</code> (a binary heap). Crucially, <strong>ties with identical timestamps ( = t_2$) are broken strictly by insertion order (FIFO)</strong>, guaranteeing 100% deterministic reproducibility.
+    </p>
 
     <p>
       Whenever you call <code>Simulator::Schedule (Seconds (2.0), &amp;MyFunction)</code> in ns-3, you are literally inserting an event into <code>Q</code>. When you call <code>Simulator::Run ()</code>, the engine simply executes that exact <code>while</code> loop!
@@ -2631,7 +2663,7 @@ while (Q.not_empty()) {
       <li>A <strong>Switch or Router</strong> is simply a <code>Node</code> with many network interfaces (e.g. 24 or 48 ports) configured to forward packets between them.</li>
     </ul>
     <p>
-      Crucially, ns-3's internal networking stack is modeled directly after the <strong>Linux operating system kernel</strong> (specifically how Linux handles sockets, routing tables, queuing disciplines, and network interface drivers).
+      Crucially, while ns-3 draws architectural inspiration from the layered separation of concerns found in operating system network stacks (such as socket interfaces, IP routing, traffic control, and device drivers), <strong>ns-3 is its own independent C++ user-space simulation model</strong>, not an emulated Linux kernel or direct port. Its internal state machines, algorithms, sysctls, and defaults are designed specifically for discrete-event network research.
     </p>
 
     <!-- ARCHITECTURAL SVG DIAGRAM -->
@@ -2681,7 +2713,7 @@ while (Q.not_empty()) {
     <!-- Horizontal Arrow from L3 to Traffic Control -->
     <path d="M 255 220 L 305 220 L 305 60 L 335 60" fill="none" stroke="#ca8a04" stroke-width="2" marker-end="url(#arrow-amber-node)"/>
 
-    <!-- Middle: Traffic Control Layer & Dual-Queue -->
+    <!-- Middle: Traffic Control Layer &amp; Dual-Queue -->
     <g transform="translate(340, 20)">
       <rect x="0" y="0" width="280" height="235" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
       <rect x="0" y="0" width="280" height="26" rx="6" fill="#ffedd5"/>
@@ -2694,7 +2726,7 @@ while (Q.not_empty()) {
       
       <rect x="25" y="78" width="230" height="34" rx="3" fill="#fee2e2" stroke="#ef4444"/>
       <text x="140" y="93" text-anchor="middle" font-size="8" font-weight="bold" fill="#991b1b">⚠️ THE GOLDEN RULE OF DROPS:</text>
-      <text x="140" y="105" text-anchor="middle" font-size="7" fill="#7f1d1d">100% of egress buffer drops occur HERE in Qdisc!</text>
+      <text x="140" y="105" text-anchor="middle" font-size="7" fill="#7f1d1d">Egress buffer drops occur in Qdisc (for flow-control NetDevices)</text>
 
       <!-- Handoff Arrow -->
       <path d="M 140 121 L 140 145" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange-node)"/>
@@ -2705,13 +2737,13 @@ while (Q.not_empty()) {
       <text x="140" y="163" text-anchor="middle" font-size="9" font-weight="bold" fill="#0369a1">5. NetDevice Internal Hardware Queue</text>
       <text x="140" y="177" text-anchor="middle" font-size="8" font-family="monospace" fill="#0f172a">PointToPointNetDevice::TxQueue</text>
       <rect x="25" y="185" width="230" height="26" rx="3" fill="#dcfce7" stroke="#16a34a"/>
-      <text x="140" y="201" text-anchor="middle" font-size="7" font-weight="bold" fill="#15803d">✓ Never drops packets (TrafficControl protects it)</text>
+      <text x="140" y="201" text-anchor="middle" font-size="7" font-weight="bold" fill="#15803d">Protected by flow-control handshake (drops if Qdisc uninstalled)</text>
     </g>
 
     <!-- Arrow from NetDevice to Channel -->
     <path d="M 620 185 L 670 185" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arrow-blue-node)"/>
 
-    <!-- Right: NetDevice & Channel -->
+    <!-- Right: NetDevice &amp; Channel -->
     <g transform="translate(675, 50)">
       <rect x="0" y="0" width="160" height="95" rx="5" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5"/>
       <text x="80" y="20" text-anchor="middle" font-size="10" font-weight="bold" fill="#0369a1">NetDevice (NIC)</text>
@@ -2770,15 +2802,21 @@ while (Q.not_empty()) {
       </ol>
       <strong>Why two queues?</strong> Because this exactly mirrors the Linux kernel! The <code>TrafficControlLayer</code> checks if the hardware <code>NetDevice</code> queue has space before pushing a packet down. If there is no space, the packet waits in the Qdisc. Therefore:
       <br>
-      <strong>100% of buffer overflow packet drops occur in the <code>TrafficControlLayer</code> Qdisc. In standard configurations, the NetDevice hardware queue NEVER drops packets!</strong>
+      <strong>In standard configurations with flow-control-capable point-to-point or CSMA devices, root Qdisc buffering protects the NetDevice hardware queue; egress buffer drops occur primarily in the <code>TrafficControlLayer</code> Qdisc.</strong>
+      <br><br>
+      <em>Important Context:</em> Drops are not exclusive to Qdiscs across the entire simulator:
+      <ul style="margin-top: 4px; margin-bottom: 4px;">
+        <li><strong>Wi-Fi Networks:</strong> Packets drop in the MAC layer (reported via the <code>DroppedMpdu</code> trace with a <code>WifiMacDropReason</code> when retry limits <code>FrameRetryLimit</code> or packet lifetimes expire) and in the PHY layer due to interference or SNR below threshold.</li>
+        <li><strong>Qdisc Disabled / Uninstalled:</strong> If a simulation uninstalls the <code>TrafficControlLayer</code> (e.g. via <code>TrafficControlHelper::Uninstall</code>), drops occur directly within the <code>NetDevice</code> transmission queue.</li>
+      </ul>
     </div>
 
-    <h4>3.6 Lazy Packet Payloads: Why ns-3 Scales to Billions of Packets</h4>
+    <h4>3.6 Lazy Packet Payloads: Zero-Filled Virtual Buffers</h4>
     <p>
-      In a real network, a 1500-byte packet contains 1500 actual raw bytes in RAM. In a simulation running 100,000,000 packets, storing all those raw bytes would consume hundreds of Gigabytes of RAM and crash your computer!
+      In a real network, a 1500-byte packet contains 1500 actual raw bytes in RAM. In a simulation running 100,000,000 packets, allocating raw payload buffers for every packet would consume hundreds of gigabytes of RAM.
     </p>
     <p>
-      ns-3 solves this with <strong>Lazy Memory Allocation</strong>: a <code>Packet</code> stores its size as an integer number (e.g. <code>1500</code>). As long as your simulation only cares about transmission delay, bandwidth, and queue drops, zero byte buffers are allocated in RAM! The transmission time is calculated purely via:
+      ns-3 solves this with <strong>Virtual Zero-Filled Buffers</strong>: when you instantiate a packet with <code>Create&lt;Packet&gt;(1500)</code>, ns-3 represents the payload as a zero-filled virtual region in its internal packet buffer. Actual payload byte arrays are never allocated in RAM unless an application explicitly writes application-level data. (Note: this virtual buffer region is distinct from ns-3 <em>Packet Tags</em> and <em>Byte Tags</em>, which are separate metadata structures attached to packets). Transmission delay is calculated purely via:
     </p>
     <div style="text-align: center; margin: 12px 0; font-family: monospace; font-size: 14px; color: #1e293b; background: #f1f5f9; padding: 8px; border-radius: 4px;">
       Transmission Delay = (Header Bytes + Payload Size) / Channel Data Rate
@@ -2850,25 +2888,26 @@ while (Q.not_empty()) {
     <ul>
       <li><strong><code>examples/tutorial/</code>:</strong> The foundational tutorial scripts:
         <ul>
-          <li><code>first.cc</code>: 2-node Point-to-Point UDP Echo simulation.</li>
-          <li><code>second.cc</code>: Hybrid Point-to-Point + CSMA shared bus network.</li>
-          <li><code>third.cc</code>: Wireless 802.11a Ad-hoc network with static node positions.</li>
-          <li><code>fourth.cc</code> & <code>fifth.cc</code>: Dynamic CommandLine parameters and logging.</li>
-          <li><code>sixth.cc</code> & <code>seventh.cc</code>: Tracing sinks and Congestion Window tracking.</li>
+          <li><code>first.cc</code>: 2-node Point-to-Point UDP Echo simulation (logging is enabled directly in code).</li>
+          <li><code>second.cc</code>: Hybrid Point-to-Point + CSMA bus network (Server on CSMA node 4, Client on P2P node 0).</li>
+          <li><code>third.cc</code>: Hybrid Point-to-Point + CSMA + Infrastructure Wi-Fi (AP + STAs with <code>RandomWalk2d</code> mobility).</li>
+          <li><code>fourth.cc</code>: Demonstrates <code>TracedValue</code> and trace source callback connections.</li>
+          <li><code>fifth.cc</code>: Demonstrates TCP congestion window (cwnd) tracing using a custom application.</li>
+          <li><code>sixth.cc</code>: Connects cwnd trace sources using ns-3 trace helpers.</li>
+          <li><code>seventh.cc</code>: Demonstrates the Data Collection Framework (DCF) using <code>GnuplotHelper</code> and <code>FileHelper</code>.</li>
         </ul>
       </li>
-      <li><strong><code>examples/wireless/</code>:</strong> Advanced Wi-Fi, mesh networks, and rate control examples.</li>
-      <li><strong><code>examples/routing/</code>:</strong> Dynamic routing algorithms (RIP, OSPF, AODV, DSDV).</li>
-      <li><strong><code>examples/tcp/</code>:</strong> TCP bulk transfers, window scaling, and loss recovery.</li>
+      <li><strong><code>examples/wireless/</code>:</strong> Advanced Wi-Fi, rate control, and propagation examples.</li>
+      <li><strong>Dynamic Routing Models:</strong> Dynamic routing examples are distributed across protocol modules: RIP (<code>src/internet/examples/rip-simple-network.cc</code>), AODV (<code>src/aodv/examples/</code>), DSDV (<code>src/dsdv/examples/</code>), and Mesh (<code>src/mesh/examples/</code>). (Note: ns-3 does not have an OSPF model).</li>
+      <li><strong><code>examples/tcp/</code>:</strong> TCP bulk transfers, window scaling, and congestion control comparisons.</li>
     </ul>
 
     <h4>How to Run the Built-in <code>first.cc</code> Directly:</h4>
-    <p>Because you configured with <code>--enable-examples</code>, ns-3 registers tutorial examples as build targets. You can run <code>first.cc</code> directly by target name without typing file paths:</p>
-    <pre><code class="language-bash"># 1. Run first.cc normally (runs silently by default)
+    <p>Because you configured with <code>--enable-examples</code>, ns-3 registers tutorial examples as build targets. In <code>first.cc</code>, lines 42-43 explicitly call <code>LogComponentEnable</code> for both client and server applications, so console logs are displayed by default:</p>
+    <pre><code class="language-bash"># Run first.cc (prints packet send and receive events directly to terminal)
 ./ns3 run first
 
-# 2. Run first.cc with console logging activated to inspect packets in flight!
-NS_LOG="UdpEchoClientApplication=level_info:UdpEchoServerApplication=level_info" ./ns3 run first</code></pre>
+# Note: Running with optimized build profile compiles out NS_LOG statements for maximum performance</code></pre>
 
     <div style="background: #0f172a; border-radius: 6px; padding: 14px; font-family: monospace; font-size: 12px; color: #f8fafc; margin-top: 10px;">
       <span style="color: #a855f7;">[Console Output]:</span><br>
@@ -3148,6 +3187,12 @@ int main (int argc, char *argv[])
   InternetStackHelper stack;
   stack.Install (nodes);
 
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
+
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
 
@@ -3356,7 +3401,8 @@ int main (int argc, char *argv[])
   nodes.Create (2);
 
   PointToPointHelper p2p;
-  p2p.SetDeviceAttribute ("DataRate", StringValue ("5Mbps"));
+  // Set bottleneck link to 500 Kbps (serialization time ~17ms per 1024B packet)
+  p2p.SetDeviceAttribute ("DataRate", StringValue ("500Kbps"));
   p2p.SetChannelAttribute ("Delay", StringValue ("2ms"));
 
   NetDeviceContainer devices = p2p.Install (nodes);
@@ -3372,6 +3418,12 @@ int main (int argc, char *argv[])
 
   InternetStackHelper stack;
   stack.Install (nodes);
+
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
 
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
@@ -3684,7 +3736,8 @@ int main (int argc, char *argv[])
 
   // STEP 2: Configure PointToPoint links
   PointToPointHelper p2p;
-  p2p.SetDeviceAttribute ("DataRate", StringValue ("5Mbps"));
+  // Set bottleneck link to 500 Kbps (serialization time ~17ms per 1024B packet)
+  p2p.SetDeviceAttribute ("DataRate", StringValue ("500Kbps"));
   p2p.SetChannelAttribute ("Delay", StringValue ("2ms"));
 
   NetDeviceContainer devicesA = p2p.Install (linkANodes);
@@ -3835,6 +3888,12 @@ int main (int argc, char *argv[])
   InternetStackHelper stack;
   stack.Install (nodes);
 
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
+
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
   Ipv4InterfaceContainer interfaces = address.Assign (devices);
@@ -3847,10 +3906,15 @@ int main (int argc, char *argv[])
   sinkApp.Start (Seconds (0.0));
   sinkApp.Stop (Seconds (20.0));
 
+  // Configure standard TCP SegmentSize (MSS) before creating sockets
+  Config::SetDefault ("ns3::TcpSocket::SegmentSize", UintegerValue (1460));
+
   // STEP: Configure BulkSendApplication on Node 0 (Pumping 500 KB over TCP)
+  // Note: "SendSize" sets the application write buffer chunk size passed to Socket::Send(),
+  // while "TcpSocket::SegmentSize" governs the TCP layer MSS segmentation!
   BulkSendHelper bulkSend ("ns3::TcpSocketFactory", sinkAddress);
   bulkSend.SetAttribute ("MaxBytes", UintegerValue (500000)); // 500 KB file transfer
-  bulkSend.SetAttribute ("SendSize", UintegerValue (1460));    // Standard Ethernet MSS
+  bulkSend.SetAttribute ("SendSize", UintegerValue (1460));    // Application write chunk size
 
   ApplicationContainer sourceApp = bulkSend.Install (nodes.Get (0));
   sourceApp.Start (Seconds (1.0));
@@ -3925,41 +3989,56 @@ int main (int argc, char *argv[])
     </ul>
 
     <div class="flow-diagram-container">
-      <div class="flow-diagram-title">🧩 Visual Architecture: Internal Node Object Aggregation System</div>
+      <div class="flow-diagram-title">🧩 Visual Architecture: Node Object Aggregation vs. Internal Member Vectors</div>
       <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 18px;">
-        <svg viewBox="0 0 760 210" style="width: 100%; height: auto; font-family: 'Noto Sans', sans-serif;">
+        <svg viewBox="0 0 760 250" style="width: 100%; height: auto; font-family: 'Noto Sans', sans-serif;">
           <!-- Node Container Box -->
-          <rect x="20" y="20" width="720" height="170" rx="8" fill="#f8fafc" stroke="#2c3e50" stroke-width="2"/>
-          <text x="40" y="45" font-size="14" font-weight="bold" fill="#2c3e50">Ptr&lt;Node&gt; (Host Entity with Object Aggregation)</text>
+          <rect x="15" y="15" width="730" height="220" rx="8" fill="#f8fafc" stroke="#2c3e50" stroke-width="2"/>
+          <text x="35" y="38" font-size="13" font-weight="bold" fill="#2c3e50">Ptr&lt;Node&gt; (State Container: Aggregated Objects + Internal Vectors)</text>
+
+          <!-- Zone 1: Aggregated Objects Box -->
+          <rect x="30" y="50" width="695" height="80" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4"/>
+          <text x="45" y="68" font-size="11" font-weight="bold" fill="#15803d">1. Aggregated Objects (Attached via AggregateObject(), Queried via node-&gt;GetObject&lt;T&gt;())</text>
 
           <!-- Aggregated Protocol 1: IPv4 -->
-          <rect x="50" y="65" width="200" height="50" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-          <text x="150" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#0369a1">Ptr&lt;Ipv4&gt;</text>
-          <text x="150" y="104" text-anchor="middle" font-size="10" fill="#0284c7">Layer 3 Routing Engine</text>
+          <rect x="45" y="76" width="155" height="44" rx="4" fill="#e0f2fe" stroke="#0284c7"/>
+          <text x="122" y="94" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Ptr&lt;Ipv4&gt;</text>
+          <text x="122" y="108" text-anchor="middle" font-size="9" fill="#0284c7">L3 Routing Stack</text>
 
-          <!-- Aggregated Protocol 2: ARP & Traffic Control -->
-          <rect x="270" y="65" width="200" height="50" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-          <text x="370" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#b45309">Ptr&lt;ArpL3Protocol&gt;</text>
-          <text x="370" y="104" text-anchor="middle" font-size="10" fill="#d97706">Address Resolution Protocol</text>
+          <!-- Aggregated Protocol 2: ARP &amp; Traffic Control -->
+          <rect x="215" y="76" width="155" height="44" rx="4" fill="#fef3c7" stroke="#d97706"/>
+          <text x="292" y="94" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">Ptr&lt;ArpL3Protocol&gt;</text>
+          <text x="292" y="108" text-anchor="middle" font-size="9" fill="#d97706">Address Resolution</text>
 
-          <!-- Aggregated Applications -->
-          <rect x="490" y="65" width="220" height="50" rx="6" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
-          <text x="600" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#7e22ce">Ptr&lt;Application&gt;</text>
-          <text x="600" y="104" text-anchor="middle" font-size="10" fill="#9333ea">Traffic Generators & Sockets</text>
+          <!-- Aggregated Protocol 3: TrafficControlLayer -->
+          <rect x="385" y="76" width="165" height="44" rx="4" fill="#fff7ed" stroke="#ea580c"/>
+          <text x="467" y="94" text-anchor="middle" font-size="11" font-weight="bold" fill="#c2410c">Ptr&lt;TrafficControlLayer&gt;</text>
+          <text x="467" y="108" text-anchor="middle" font-size="9" fill="#ea580c">Root Qdiscs &amp; Shapers</text>
 
-          <!-- NetDevice 0 -->
-          <rect x="50" y="130" width="310" height="45" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-          <text x="205" y="150" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">NetDevice #0 (PointToPointNetDevice)</text>
-          <text x="205" y="165" text-anchor="middle" font-size="10" fill="#16a34a">MAC Framing • Queue • IP: 192.168.1.1</text>
+          <!-- Aggregated Protocol 4: MobilityModel -->
+          <rect x="565" y="76" width="150" height="44" rx="4" fill="#f3e8ff" stroke="#9333ea"/>
+          <text x="640" y="94" text-anchor="middle" font-size="10" font-weight="bold" fill="#7e22ce">MobilityModel</text>
+          <text x="640" y="108" text-anchor="middle" font-size="8.5" fill="#9333ea">ConstantPositionMobility</text>
 
-          <!-- NetDevice 1 (Router interface) -->
-          <rect x="400" y="130" width="310" height="45" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
-          <text x="555" y="150" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">NetDevice #1 (Optional 2nd Interface)</text>
-          <text x="555" y="165" text-anchor="middle" font-size="10" fill="#dc2626">Multi-homed Gateway • IP: 192.168.2.1</text>
+          <!-- Zone 2: Internal Node Member Vectors Box -->
+          <rect x="30" y="140" width="695" height="85" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,4"/>
+          <text x="45" y="158" font-size="11" font-weight="bold" fill="#991b1b">2. Internal Member Vectors (NOT Aggregated! Queried via Dedicated GetDevice() / GetApplication())</text>
+
+          <!-- Vector m_devices -->
+          <rect x="45" y="166" width="325" height="48" rx="4" fill="#ffffff" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="207" y="182" text-anchor="middle" font-size="10" font-weight="bold" fill="#b91c1c">std::vector&lt;Ptr&lt;NetDevice&gt;&gt; m_devices</text>
+          <text x="207" y="196" text-anchor="middle" font-size="8.5" fill="#7f1d1d">node-&gt;GetDevice(i) • node-&gt;GetObject&lt;WifiNetDevice&gt;() returns nullptr!</text>
+
+          <!-- Vector m_applications -->
+          <rect x="395" y="166" width="320" height="48" rx="4" fill="#ffffff" stroke="#dc2626" stroke-width="1.2"/>
+          <text x="555" y="182" text-anchor="middle" font-size="10" font-weight="bold" fill="#b91c1c">std::vector&lt;Ptr&lt;Application&gt;&gt; m_applications</text>
+          <text x="555" y="196" text-anchor="middle" font-size="8.5" fill="#7f1d1d">node-&gt;GetApplication(i) • node-&gt;GetObject&lt;Application&gt;() returns nullptr!</text>
         </svg>
       </div>
       <p style="font-size: 12.5px; color: #64748b; margin-top: 8px;">
-        <em>Figure 2.1:</em> The ns-3 Object Aggregation Model. Rather than using rigid multiple inheritance, protocols are aggregated to the Node at runtime. Any component queries them via <code>node-&gt;GetObject&lt;T&gt;()</code>.
+        <em>Figure 2.1:</em> The ns-3 Node Architecture: Distinguishing Aggregated Objects from Internal Member Vectors. 
+        Protocols (IPv4, ARP, TrafficControl, Mobility) are aggregated and queried via <code>node-&gt;GetObject&lt;T&gt;()</code> (using a linear search with move-to-front cache). 
+        In contrast, <code>NetDevice</code> and <code>Application</code> instances reside in internal vectors; calling <code>node-&gt;GetObject&lt;NetDevice&gt;()</code> returns <code>nullptr</code>!
       </p>
     </div>
 
@@ -3995,7 +4074,7 @@ int main (int argc, char *argv[])
 
           <path d="M 550 42 L 590 42" stroke="#94a3b8" stroke-width="2"/>
 
-          <!-- Layer 2: NetDevice & Queue -->
+          <!-- Layer 2: NetDevice &amp; Queue -->
           <rect x="590" y="20" width="140" height="45" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
           <text x="660" y="40" text-anchor="middle" font-size="11" font-weight="bold" fill="#15803d">+ PPP Framing (2B)</text>
           <text x="660" y="55" text-anchor="middle" font-size="10" fill="#16a34a">Protocol ID: 0x0021</text>
@@ -4224,8 +4303,8 @@ int main (int argc, char *argv[])
       <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 18px;">
         <svg viewBox="0 0 760 220" style="width: 100%; height: auto; font-family: 'Noto Sans', sans-serif;">
           <!-- Level 1: LOG_ERROR -->
-          <rect x="230" y="10" width="300" height="26" rx="4" fill="#ef4444"/>
-          <text x="380" y="27" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_ERROR (Fatal / Halting Errors)</text>
+          <rect x="210" y="10" width="340" height="26" rx="4" fill="#ef4444"/>
+          <text x="380" y="27" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_ERROR (Error Messages — Does NOT Halt Process)</text>
 
           <!-- Level 2: LOG_WARN -->
           <rect x="200" y="40" width="360" height="26" rx="4" fill="#f97316"/>
@@ -4233,7 +4312,7 @@ int main (int argc, char *argv[])
 
           <!-- Level 3: LOG_DEBUG -->
           <rect x="170" y="70" width="420" height="26" rx="4" fill="#eab308"/>
-          <text x="380" y="87" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_DEBUG (Variable States & Memory Pointer Traces)</text>
+          <text x="380" y="87" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_DEBUG (Variable States &amp; Memory Pointer Traces)</text>
 
           <!-- Level 4: LOG_INFO -->
           <rect x="140" y="100" width="480" height="26" rx="4" fill="#3b82f6"/>
@@ -4241,11 +4320,11 @@ int main (int argc, char *argv[])
 
           <!-- Level 5: LOG_FUNCTION -->
           <rect x="110" y="130" width="540" height="26" rx="4" fill="#6366f1"/>
-          <text x="380" y="147" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_FUNCTION (Automatic Tracing of Function Invocations & Parameters)</text>
+          <text x="380" y="147" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_FUNCTION (Automatic Tracing of Function Invocations &amp; Parameters)</text>
 
           <!-- Level 6: LOG_LOGIC -->
           <rect x="80" y="160" width="600" height="26" rx="4" fill="#8b5cf6"/>
-          <text x="380" y="177" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_LOGIC (Internal Branch Conditionals & Decisions)</text>
+          <text x="380" y="177" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">LOG_LOGIC (Internal Branch Conditionals &amp; Decisions)</text>
 
           <!-- Level 7: LOG_ALL -->
           <rect x="50" y="190" width="660" height="26" rx="4" fill="#2c3e50"/>
@@ -4262,7 +4341,7 @@ int main (int argc, char *argv[])
         <tr>
           <td class="icon"><div class="title">Tip</div></td>
           <td class="content">
-            <strong>The Volume Switch Analogy:</strong> Think of logging in ns-3 like a volume knob on a receiver. When turned low (<code>LOG_ERROR</code>), you only hear catastrophic sirens (panics). When turned to maximum (<code>LOG_ALL</code>), you hear every footstep, breath, and function call execution. In optimized build profiles, all debug logs are automatically compiled out to guarantee maximum simulation speed.
+            <strong>Logging vs Halting in ns-3:</strong> Note that <code>NS_LOG_ERROR(...)</code> only prints an error message to the console; <em>it does not halt or abort simulation execution</em>. Process termination is handled by fatal macros: <code>NS_FATAL_ERROR(...)</code>, <code>NS_ABORT_MSG(...)</code>, or <code>NS_ASSERT(...)</code>. In optimized build profiles (<code>--build-profile=optimized</code>), all <code>NS_LOG</code> and assert statements are compiled out to maximize throughput.
           </td>
         </tr>
       </table>
@@ -4306,14 +4385,14 @@ int main (int argc, char *argv[])
           <text x="680" y="68" text-anchor="middle" font-size="10" fill="#16a34a">m_size = 512</text>
 
           <!-- Bottom description box -->
-          <rect x="120" y="115" width="520" height="35" rx="4" fill="#fafafa" stroke="#e2e8f0"/>
+          <rect x="90" y="115" width="580" height="35" rx="4" fill="#fafafa" stroke="#e2e8f0"/>
           <text x="380" y="136" text-anchor="middle" font-size="11" fill="#475569">
-            Hierarchical Override: <strong>CLI Arguments</strong> &gt; <strong>Helper Attributes</strong> &gt; <strong>Config Defaults</strong>
+            Precedence Order: <strong>Object Attributes</strong> &gt; <strong>Helper Attributes</strong> &gt; <strong>Config Defaults (Code &amp; CLI --ns3::...)</strong>
           </text>
         </svg>
       </div>
       <p style="font-size: 12.5px; color: #64748b; margin-top: 8px;">
-        <em>Figure 3.2:</em> The Attribute Resolution Order. Command-line flags supersede helper calls, which supersede global configuration defaults.
+        <em>Figure 3.2:</em> The Attribute Precedence Hierarchy. Explicit object attributes (<code>obj-&gt;SetAttribute</code>) and helper attributes (<code>helper.SetAttribute</code>) in your C++ code override global configuration defaults. Passing <code>--ns3::Class::Attribute=value</code> on the command line modifies <code>Config::SetDefault</code>, so it does <strong>not</strong> override explicit helper or object calls written in the script. (Custom flags bound via <code>cmd.AddValue</code> set local script variables).
       </p>
     </div>
 
@@ -4388,6 +4467,12 @@ int main (int argc, char *argv[])
 
   InternetStackHelper stack;
   stack.Install (nodes);
+
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
 
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
@@ -4550,7 +4635,7 @@ unset NS_LOG
           <!-- Bottom explanation -->
           <rect x="100" y="115" width="560" height="35" rx="4" fill="#fafafa" stroke="#e2e8f0"/>
           <text x="380" y="136" text-anchor="middle" font-size="11" fill="#475569">
-            <strong>Physics of Copper:</strong> Default propagation delay is <code>6560 ns</code>, matching speed of light in copper over ~1.3 km!
+            <strong>CSMA Propagation &amp; Channel Details:</strong> <code>CsmaChannel::Delay</code> defaults to 0; <code>6560 ns</code> is explicitly configured here (matching electrical propagation over ~1.3 km of copper). <code>CsmaNetDevice::InterframeGap</code> defaults to 0. Note that the ns-3 CSMA model does not model CSMA/CD collisions; devices defer transmissions with backoff when the channel is busy.
           </text>
         </svg>
       </div>
@@ -4573,11 +4658,11 @@ unset NS_LOG
       <div class="flow-diagram-title">🌐 Visual Topology: Hybrid P2P + CSMA Bus LAN</div>
       <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 20px;">
         <svg viewBox="0 0 760 220" style="width: 100%; height: auto; font-family: 'Noto Sans', sans-serif;">
-          <!-- Node 0: Remote Server -->
-          <rect x="30" y="70" width="130" height="80" rx="6" fill="#f8fafc" stroke="#3b82f6" stroke-width="2"/>
-          <text x="95" y="95" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e293b">Node 0 (Server)</text>
-          <text x="95" y="112" text-anchor="middle" font-size="11" fill="#3b82f6">IP: 10.1.1.1</text>
-          <text x="95" y="128" text-anchor="middle" font-size="10" fill="#64748b">Port 9 UdpServer</text>
+          <!-- Node 0: Echo Client -->
+          <rect x="30" y="70" width="130" height="80" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+          <text x="95" y="95" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">Node 0 (Client)</text>
+          <text x="95" y="112" text-anchor="middle" font-size="11" fill="#16a34a">IP: 10.1.1.1</text>
+          <text x="95" y="128" text-anchor="middle" font-size="10" fill="#64748b">UdpEchoClient</text>
 
           <!-- P2P Link -->
           <line x1="160" y1="110" x2="260" y2="110" stroke="#64748b" stroke-width="4"/>
@@ -4614,11 +4699,11 @@ unset NS_LOG
           <text x="580" y="112" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e293b">Node 3</text>
           <text x="580" y="130" text-anchor="middle" font-size="10" fill="#64748b">10.1.2.3</text>
 
-          <!-- Node 4: Client -->
-          <rect x="650" y="70" width="100" height="80" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
-          <text x="700" y="95" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">Node 4 (Client)</text>
-          <text x="700" y="112" text-anchor="middle" font-size="11" fill="#16a34a">10.1.2.4</text>
-          <text x="700" y="128" text-anchor="middle" font-size="10" fill="#64748b">UdpClient</text>
+          <!-- Node 4: Echo Server -->
+          <rect x="650" y="70" width="100" height="80" rx="6" fill="#f8fafc" stroke="#3b82f6" stroke-width="2"/>
+          <text x="700" y="95" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e293b">Node 4 (Server)</text>
+          <text x="700" y="112" text-anchor="middle" font-size="11" fill="#3b82f6">10.1.2.4</text>
+          <text x="700" y="128" text-anchor="middle" font-size="10" fill="#64748b">Port 9 UdpServer</text>
         </svg>
       </div>
       <p style="font-size: 12.5px; color: #64748b; margin-top: 8px;">
@@ -4697,19 +4782,19 @@ int main (int argc, char *argv[])
   // STEP 7: Populate Global Routing Tables
   Ipv4GlobalRoutingHelper::PopulateRoutingTables ();
 
-  // STEP 8: Configure Server on Node 0 (Listening on Port 9)
+  // STEP 8: Configure Server on CSMA Node 4 (last node of CSMA container, port 9)
   UdpEchoServerHelper echoServer (9);
-  ApplicationContainer serverApps = echoServer.Install (p2pNodes.Get (0));
+  ApplicationContainer serverApps = echoServer.Install (csmaNodes.Get (nCsma));
   serverApps.Start (Seconds (1.0));
   serverApps.Stop (Seconds (10.0));
 
-  // Configure Client on Node 4 (Last CSMA node) targeting Node 0's IP
-  UdpEchoClientHelper echoClient (p2pInterfaces.GetAddress (0), 9);
+  // Configure Client on P2P Node 0 targeting CSMA Node 4's IP address
+  UdpEchoClientHelper echoClient (csmaInterfaces.GetAddress (nCsma), 9);
   echoClient.SetAttribute ("MaxPackets", UintegerValue (1));
   echoClient.SetAttribute ("Interval", TimeValue (Seconds (1.0)));
   echoClient.SetAttribute ("PacketSize", UintegerValue (1024));
 
-  ApplicationContainer clientApps = echoClient.Install (csmaNodes.Get (nCsma));
+  ApplicationContainer clientApps = echoClient.Install (p2pNodes.Get (0));
   clientApps.Start (Seconds (2.0));
   clientApps.Stop (Seconds (10.0));
 
@@ -4839,7 +4924,7 @@ pointToPoint.SetQueue ("ns3::DropTailQueue&lt;Packet&gt;", "MaxSize", QueueSizeV
           <text x="650" y="68" text-anchor="middle" font-size="10" fill="#64748b">Custom Analyst Logic</text>
           <rect x="575" y="80" width="150" height="40" rx="4" fill="#dcfce7" stroke="#16a34a"/>
           <text x="650" y="98" text-anchor="middle" font-size="10" font-weight="bold" fill="#166534">SinkPacketDrop()</text>
-          <text x="650" y="112" text-anchor="middle" font-size="9" fill="#15803d">Logs timestamp & bytes</text>
+          <text x="650" y="112" text-anchor="middle" font-size="9" fill="#15803d">Logs timestamp &amp; bytes</text>
         </svg>
       </div>
       <p style="font-size: 12.5px; color: #64748b; margin-top: 8px;">
@@ -4917,11 +5002,15 @@ int main (int argc, char *argv[])
   CommandLine cmd (__FILE__);
   cmd.Parse (argc, argv);
 
+  // Enable log component so that NS_LOG_WARN in the trace sink outputs to console!
+  LogComponentEnable ("AeroWlanTracingDemo", LOG_LEVEL_WARN);
+
   NodeContainer nodes;
   nodes.Create (2);
 
   PointToPointHelper p2p;
-  p2p.SetDeviceAttribute ("DataRate", StringValue ("5Mbps"));
+  // Set bottleneck link to 500 Kbps (serialization time ~17ms per 1024B packet)
+  p2p.SetDeviceAttribute ("DataRate", StringValue ("500Kbps"));
   p2p.SetChannelAttribute ("Delay", StringValue ("2ms"));
 
   // Restrict queue size to 2 packets to trigger intentional drops for testing
@@ -4931,6 +5020,12 @@ int main (int argc, char *argv[])
 
   InternetStackHelper stack;
   stack.Install (nodes);
+
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
 
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
@@ -5006,7 +5101,7 @@ int main (int argc, char *argv[])
           <td class="code-col">p2p.EnablePcapAll ("tracing-demo");</td>
           <td class="desc-col">
             <strong>What:</strong> Writes raw binary packet captures for every interface into <code>.pcap</code> files.<br>
-            <strong>Why:</strong> Allows opening <code>tracing-demo-0-0.pcap</code> in <strong>Wireshark</strong> to inspect Ethernet framing, IPv4 TTL, UDP checksums, and inter-packet arrival gaps.
+            <strong>Why:</strong> Allows opening <code>tracing-demo-0-0.pcap</code> in <strong>Wireshark</strong> to inspect Point-to-Point Protocol (PPP) framing (or Ethernet framing in CSMA/Wi-Fi captures), IPv4 TTL, UDP checksums, and inter-packet arrival gaps.
           </td>
         </tr>
       </tbody>
@@ -5028,7 +5123,7 @@ int main (int argc, char *argv[])
       In academic research, simulations must generate quantitative performance metrics: throughput curves, packet delivery ratio (PDR), end-to-end delay, and jitter distributions.
     </p>
     <p>
-      Instead of writing manual text-formatting loops, ns-3 provides the <strong>Data Collection Framework (DCF)</strong> structured into three decoupled stages:
+      Instead of writing manual text-formatting loops, ns-3 provides the <strong>Data Collection Framework (DCF)</strong> (see <code>examples/tutorial/seventh.cc</code>) to decouple data probing from plotting and storage:
     </p>
 
     <div class="flow-diagram-container">
@@ -5036,23 +5131,16 @@ int main (int argc, char *argv[])
       <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 18px;">
         <svg viewBox="0 0 760 160" style="width: 100%; height: auto; font-family: 'Noto Sans', sans-serif;">
           <!-- Stage 1: Probe -->
-          <rect x="20" y="30" width="160" height="55" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-          <text x="100" y="52" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">1. Probe</text>
-          <text x="100" y="68" text-anchor="middle" font-size="10" fill="#d97706">Hooks into Trace Source</text>
+          <rect x="50" y="30" width="280" height="55" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+          <text x="190" y="52" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">1. Probes (e.g. DoubleProbe)</text>
+          <text x="190" y="68" text-anchor="middle" font-size="10" fill="#d97706">Hooks into Trace Source &amp; Exports Values</text>
 
-          <path d="M 180 57 L 240 57" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M 330 57 L 430 57" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
 
-          <!-- Stage 2: Collector -->
-          <rect x="240" y="30" width="200" height="55" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-          <text x="340" y="52" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">2. Collector</text>
-          <text x="340" y="68" text-anchor="middle" font-size="10" fill="#0284c7">Calculates Min/Max/Avg/Jitter</text>
-
-          <path d="M 440 57 L 500 57" stroke="#94a3b8" stroke-width="2"/>
-
-          <!-- Stage 3: Aggregator -->
-          <rect x="500" y="30" width="240" height="55" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-          <text x="620" y="52" text-anchor="middle" font-size="11" font-weight="bold" fill="#15803d">3. Aggregator</text>
-          <text x="620" y="68" text-anchor="middle" font-size="10" fill="#16a34a">Gnuplot (.plt) / SQLite (.db)</text>
+          <!-- Stage 2: Aggregator -->
+          <rect x="430" y="30" width="280" height="55" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+          <text x="570" y="52" text-anchor="middle" font-size="11" font-weight="bold" fill="#15803d">2. Aggregators (Gnuplot / File)</text>
+          <text x="570" y="68" text-anchor="middle" font-size="10" fill="#16a34a">GnuplotAggregator / FileAggregator (.txt)</text>
 
           <!-- Bottom explanation -->
           <rect x="120" y="110" width="520" height="35" rx="4" fill="#fafafa" stroke="#e2e8f0"/>
@@ -5062,7 +5150,7 @@ int main (int argc, char *argv[])
         </svg>
       </div>
       <p style="font-size: 12.5px; color: #64748b; margin-top: 8px;">
-        <em>Figure 6.1:</em> The 3-tier Data Collection pipeline. Probes extract numerical metrics, Collectors calculate rolling statistics, and Aggregators format output for Gnuplot plotting or SQL database queries.
+        <em>Figure 6.1:</em> The Data Collection pipeline. Probes connect to ns-3 trace sources, and Aggregators (such as GnuplotAggregator and FileAggregator) format data for visualization and external analysis.
       </p>
     </div>
 
@@ -5140,6 +5228,9 @@ int main (int argc, char *argv[])
   CommandLine cmd (__FILE__);
   cmd.Parse (argc, argv);
 
+  // Enable log component so that NS_LOG_WARN in the trace sink outputs to console!
+  LogComponentEnable ("AeroWlanTracingDemo", LOG_LEVEL_WARN);
+
   NodeContainer nodes;
   nodes.Create (2);
 
@@ -5150,6 +5241,12 @@ int main (int argc, char *argv[])
 
   InternetStackHelper stack;
   stack.Install (nodes);
+
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
 
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
@@ -5511,7 +5608,8 @@ int main (int argc, char *argv[])
   nodes.Create (2);
 
   PointToPointHelper p2p;
-  p2p.SetDeviceAttribute ("DataRate", StringValue ("5Mbps"));
+  // Set bottleneck link to 500 Kbps (serialization time ~17ms per 1024B packet)
+  p2p.SetDeviceAttribute ("DataRate", StringValue ("500Kbps"));
   p2p.SetChannelAttribute ("Delay", StringValue ("2ms"));
 
   NetDeviceContainer devices = p2p.Install (nodes);
@@ -5519,14 +5617,38 @@ int main (int argc, char *argv[])
   InternetStackHelper stack;
   stack.Install (nodes);
 
+  // NOTE on Dual-Queue: By default, InternetStackHelper installs FqCoDel on PointToPoint devices.
+  // In flow-control configurations, FqCoDel drops first. To demonstrate raw device queue drops,
+  // we uninstall the root Qdisc (or alternatively hook /RootQueueDiscList/*/Drop on TrafficControlLayer):
+  TrafficControlHelper tch;
+  tch.Uninstall (devices); // Directs packet buffer drops to PointToPointNetDevice::TxQueue
+
   Ipv4AddressHelper address;
   address.SetBase ("10.1.1.0", "255.255.255.0");
   Ipv4InterfaceContainer interfaces = address.Assign (devices);
+
+  // STEP: Configure UDP traffic generator so packets and queue metrics exist
+  uint16_t port = 9000;
+  PacketSinkHelper sink ("ns3::UdpSocketFactory", InetSocketAddress (Ipv4Address::GetAny (), port));
+  ApplicationContainer sinkApps = sink.Install (nodes.Get (1));
+  sinkApps.Start (Seconds (0.0));
+  sinkApps.Stop (Seconds (60.0));
+
+  OnOffHelper client ("ns3::UdpSocketFactory", InetSocketAddress (interfaces.GetAddress (1), port));
+  client.SetAttribute ("DataRate", StringValue ("3Mbps"));
+  client.SetAttribute ("PacketSize", UintegerValue (1024));
+  ApplicationContainer clientApps = client.Install (nodes.Get (0));
+  clientApps.Start (Seconds (1.0));
+  clientApps.Stop (Seconds (60.0));
 
   // Initialize and register OpenGym Interface
   Ptr&lt;NetworkGymEnv&gt; gymEnv = CreateObject&lt;NetworkGymEnv&gt; ();
   gymEnv-&gt;SetOpenGymPort (openGymPort);
   gymEnv-&gt;SetNodeContext (nodes.Get (0), DynamicCast&lt;PointToPointNetDevice&gt; (devices.Get (0)));
+
+  // Periodic step notification loop (synchronizes ns-3 clock with Python gym env.step())
+  double stepTime = 0.1; // 100 ms step interval
+  Simulator::Schedule (Seconds (stepTime), &amp;NetworkGymEnv::Notify, gymEnv);
 
   Simulator::Stop (Seconds (60.0));
   Simulator::Run ();
@@ -6335,16 +6457,18 @@ int main (int argc, char *argv[])
   sinkApps2.Start (Seconds (0.0));
   sinkApps2.Stop (Seconds (10.0));
 
-  // Traffic 1: High Priority Voice (Tagged with DSCP EF: 0xb8)
+  // Traffic 1: High Priority Voice (Tagged with DSCP EF: 0xb8 -> maps to AC_VO queue)
   OnOffHelper voiceApp ("ns3::UdpSocketFactory", InetSocketAddress (interfaces.GetAddress (1), voicePort));
   voiceApp.SetConstantRate (DataRate ("64Kbps"), 160);
+  voiceApp.SetAttribute ("Tos", UintegerValue (0xb8)); // DSCP EF (0x2e << 2 = 0xb8) -> Access Category AC_VO
   ApplicationContainer clientApp1 = voiceApp.Install (wifiNodes.Get (0));
   clientApp1.Start (Seconds (1.0));
   clientApp1.Stop (Seconds (10.0));
 
-  // Traffic 2: Heavy Background Bulk Download (Tagged with DSCP CS1: 0x20)
+  // Traffic 2: Heavy Background Bulk Download (Tagged with DSCP CS1: 0x20 -> maps to AC_BK queue)
   OnOffHelper bulkApp ("ns3::UdpSocketFactory", InetSocketAddress (interfaces.GetAddress (1), bulkPort));
   bulkApp.SetConstantRate (DataRate ("20Mbps"), 1400);
+  bulkApp.SetAttribute ("Tos", UintegerValue (0x20)); // DSCP CS1 (0x08 << 2 = 0x20) -> Access Category AC_BK
   ApplicationContainer clientApp2 = bulkApp.Install (wifiNodes.Get (0));
   clientApp2.Start (Seconds (1.0));
   clientApp2.Stop (Seconds (10.0));
@@ -6380,7 +6504,7 @@ int main (int argc, char *argv[])
           <td class="code-col">wifi.SetStandard (WIFI_STANDARD_80211ac);<br>wifi.SetRemoteStationManager ("ns3::IdealWifiManager");</td>
           <td class="desc-col">
             <strong>What:</strong> Enables IEEE 802.11ac VHT (256-QAM) and the <code>IdealWifiManager</code> rate adaptation engine.<br>
-            <strong>Why:</strong> <code>IdealWifiManager</code> uses closed-form SNR calculations to pick the fastest MCS that achieves $\le 10\%$ packet error rate in real time.
+            <strong>Why:</strong> <code>IdealWifiManager</code> uses closed-form SNR calculations to pick the fastest Modulation and Coding Scheme (MCS) that achieves estimated Bit Error Rate $\le 10^{-6}$ in real time.
           </td>
         </tr>
       </tbody>
@@ -6401,7 +6525,8 @@ int main (int argc, char *argv[])
     </p>
     <ul>
       <li><strong><code>PhyRxDrop</code>:</strong> Emitted when an arriving wireless frame fails checksum (FCS), experiences low SNR, or collides with an overlapping transmission.</li>
-      <li><strong><code>MacTxDrop</code>:</strong> Emitted when a frame exceeds the maximum 802.11 retry limit (default: 7 attempts) and is dropped by the hardware queue.</li>
+      <li><strong><code>MacTxDrop</code>:</strong> Emitted when the MAC drops a packet <em>before it is queued</em> (e.g. an AP receives a packet destined for an unassociated station or an invalid destination address).</li>
+      <li><strong><code>DroppedMpdu</code>:</strong> Emitted when an MPDU is dropped from the MAC queue (e.g. when <code>FrameRetryLimit</code> of 7 attempts is exhausted, or packet lifetime expires), providing a specific <code>WifiMacDropReason</code>.</li>
       <li><strong>Wireshark Radiotap PCAPs:</strong> Injects physical metadata (antenna signal in dBm, noise floor, MCS index, channel frequency in MHz) as a Radiotap header at the head of every captured packet.</li>
       <li><strong>NetAnim Trace Generation:</strong> Generates XML animation traces capturing node positions, packet flight paths, and transmission wavefront circles.</li>
     </ul>
@@ -6645,7 +6770,7 @@ int main (int argc, char *argv[])
     <ol>
       <li><strong>Inheritance:</strong> Inherit from the designated base class (e.g., <code>class MyModel : public PropagationLossModel</code> or <code>public WifiRemoteStationManager</code>).</li>
       <li><strong>TypeId Definition:</strong> Provide <code>GetTypeId()</code> registering the class name, parent class, and any user-configurable <code>Attributes</code> and <code>TraceSources</code>.</li>
-      <li><strong>CMake Registration:</strong> Register your new <code>.cc</code> and <code>.h</code> files inside the module's <code>CMakeLists.txt</code> (under <code>target_sources(...)</code>).</li>
+      <li><strong>CMake Registration:</strong> Register your new <code>.cc</code> and <code>.h</code> files inside the module's <code>CMakeLists.txt</code> (under the <code>build_lib(...)</code> macro).</li>
       <li><strong>Compilation:</strong> Recompile the shared library using <code>./ns3 build</code>.</li>
     </ol>
   </div>
@@ -6742,12 +6867,14 @@ CustomTwoSlopeLossModel::DoCalcRxPower (double txPowerDbm,
   if (dist &lt;= 0.0) dist = 0.001; // Avoid division by zero
 
   double lossDb = 0.0;
+  // Reference path loss at d0 = 1.0m (e.g. ~46.4 dB at 5 GHz via Friis formula 20*log10(4*pi*d0/lambda))
+  double referenceLoss = 46.4;
   if (dist &lt;= m_breakDistance) {
-    // Stage 1: Standard Line-of-sight free space loss
-    lossDb = 10.0 * m_exponent1 * std::log10 (dist);
+    // Stage 1: Standard line-of-sight free space loss relative to 1m
+    lossDb = referenceLoss + 10.0 * m_exponent1 * std::log10 (dist / 1.0);
   } else {
-    // Stage 2: Steeper path loss slope due to multi-path ground bounce and obstacles
-    double lossAtBreak = 10.0 * m_exponent1 * std::log10 (m_breakDistance);
+    // Stage 2: Steeper path loss slope beyond the breakpoint distance
+    double lossAtBreak = referenceLoss + 10.0 * m_exponent1 * std::log10 (m_breakDistance);
     lossDb = lossAtBreak + 10.0 * m_exponent2 * std::log10 (dist / m_breakDistance);
   }
 
@@ -6814,16 +6941,26 @@ CustomTwoSlopeLossModel::DoAssignStreams (int64_t stream)
       </li>
     </ul>
 
+    <div class="admonitionblock note" style="margin-bottom: 16px;">
+      <table><tr>
+        <td class="icon"><div class="title" style="color: #186d7a; font-weight: bold;">Canonical Template Reference</div></td>
+        <td class="content">
+          <strong>Study Reference:</strong> To implement custom rate adaptation in ns-3, use <code>src/wifi/model/rate-control/arf-wifi-manager.{h,cc}</code> as the authoritative model. A rate manager must derive per-client state from <code>WifiRemoteStation</code> (not <code>WifiRemoteStationState</code>), implement all pure virtual methods (including RTS and ACK reports), and use <code>DoReportDataOk</code> (which signals ACK delivery) rather than <code>DoReportRxOk</code> (which is triggered for any received frame).
+        </td>
+      </tr></table>
+    </div>
+
     <h4>Full Canonical C++ Code (<code>custom-threshold-rate-manager.cc</code>):</h4>
     <pre><code class="language-cpp">#include "ns3/wifi-remote-station-manager.h"
 #include "ns3/uinteger.h"
 
 namespace ns3 {
 
-struct CustomStationState : public WifiRemoteStationState
+// 1. Inherit from WifiRemoteStation to store per-client tracking state
+struct CustomWifiRemoteStation : public WifiRemoteStation
 {
   uint32_t m_consecutiveSuccess;
-  uint32_t m_currentRateIndex;
+  uint8_t  m_currentRateIndex;
 };
 
 class CustomThresholdRateManager : public WifiRemoteStationManager
@@ -6831,18 +6968,23 @@ class CustomThresholdRateManager : public WifiRemoteStationManager
 public:
   static TypeId GetTypeId (void);
   CustomThresholdRateManager ();
-  virtual ~CustomThresholdRateManager ();
+  ~CustomThresholdRateManager () override;
 
 private:
-  virtual WifiRemoteStation* DoCreateStation (void) const override;
-  virtual WifiTxVector DoGetDataTxVector (WifiRemoteStation *station,
-                                          uint16_t allowedWidth) override;
-  virtual void DoReportRxOk (WifiRemoteStation *station,
-                             double rxSnr,
-                             WifiMode txMode) override;
-  virtual void DoReportDataFailed (WifiRemoteStation *station) override;
+  // Mandatory pure virtual overrides:
+  WifiRemoteStation* DoCreateStation (void) const override;
+  WifiTxVector DoGetDataTxVector (WifiRemoteStation *station, MHz_u allowedWidth) override;
+  WifiTxVector DoGetRtsTxVector (WifiRemoteStation *station) override;
+  void DoReportDataOk (WifiRemoteStation *station, double ackSnr, WifiMode ackMode,
+                       double dataSnr, MHz_u dataChannelWidth, uint8_t dataNss) override;
+  void DoReportDataFailed (WifiRemoteStation *station) override;
+  void DoReportFinalDataFailed (WifiRemoteStation *station) override;
+  void DoReportRtsFailed (WifiRemoteStation *station) override;
+  void DoReportRtsOk (WifiRemoteStation *station, double ctsSnr, WifiMode ctsMode, double rtsSnr) override;
+  void DoReportFinalRtsFailed (WifiRemoteStation *station) override;
+  void DoReportRxOk (WifiRemoteStation *station, double rxSnr, WifiMode txMode) override;
 
-  uint32_t m_upThreshold;   // Successes required before stepping up MCS
+  uint32_t m_upThreshold; // Successes required before stepping up MCS
 };
 
 NS_OBJECT_ENSURE_REGISTERED (CustomThresholdRateManager);
@@ -6871,36 +7013,48 @@ CustomThresholdRateManager::~CustomThresholdRateManager () {}
 WifiRemoteStation*
 CustomThresholdRateManager::DoCreateStation (void) const
 {
-  CustomStationState *station = new CustomStationState ();
+  CustomWifiRemoteStation *station = new CustomWifiRemoteStation ();
   station-&gt;m_consecutiveSuccess = 0;
   station-&gt;m_currentRateIndex = 0; // Start at lowest safe MCS rate
   return station;
 }
 
 WifiTxVector
-CustomThresholdRateManager::DoGetDataTxVector (WifiRemoteStation *st, uint16_t allowedWidth)
+CustomThresholdRateManager::DoGetDataTxVector (WifiRemoteStation *st, MHz_u allowedWidth)
 {
-  CustomStationState *station = static_cast&lt;CustomStationState*&gt; (st);
+  CustomWifiRemoteStation *station = static_cast&lt;CustomWifiRemoteStation*&gt; (st);
   WifiMode mode = GetSupported (station, station-&gt;m_currentRateIndex);
 
   return WifiTxVector (mode,
                        GetDefaultTxPowerLevel (),
                        GetPreambleForTransmission (GetStandard (), mode),
-                       800, // 800ns standard guard interval
-                       1,   // 1 spatial stream (SISO)
+                       NanoSeconds (800), // Standard guard interval
+                       1,                 // 1 spatial stream (SISO)
                        1,
-                       20,  // 20 MHz channel width
+                       20,                // 20 MHz channel width
                        false,
                        false);
 }
 
-void
-CustomThresholdRateManager::DoReportRxOk (WifiRemoteStation *st, double rxSnr, WifiMode txMode)
+WifiTxVector
+CustomThresholdRateManager::DoGetRtsTxVector (WifiRemoteStation *st)
 {
-  CustomStationState *station = static_cast&lt;CustomStationState*&gt; (st);
+  // RTS transmitted at lowest basic rate for maximum robustness
+  WifiMode basicMode = GetBasicMode (0);
+  return WifiTxVector (basicMode,
+                       GetDefaultTxPowerLevel (),
+                       GetPreambleForTransmission (GetStandard (), basicMode),
+                       NanoSeconds (800), 1, 1, 20, false, false);
+}
+
+void
+CustomThresholdRateManager::DoReportDataOk (WifiRemoteStation *st, double ackSnr, WifiMode ackMode,
+                                           double dataSnr, MHz_u dataChannelWidth, uint8_t dataNss)
+{
+  CustomWifiRemoteStation *station = static_cast&lt;CustomWifiRemoteStation*&gt; (st);
   station-&gt;m_consecutiveSuccess++;
 
-  // If 10 consecutive packets succeed, shift up to faster MCS!
+  // Step up MCS upon consecutive successful ACKs
   if (station-&gt;m_consecutiveSuccess &gt;= m_upThreshold) {
     if (station-&gt;m_currentRateIndex + 1 &lt; GetNSupported (station)) {
       station-&gt;m_currentRateIndex++;
@@ -6912,14 +7066,19 @@ CustomThresholdRateManager::DoReportRxOk (WifiRemoteStation *st, double rxSnr, W
 void
 CustomThresholdRateManager::DoReportDataFailed (WifiRemoteStation *st)
 {
-  CustomStationState *station = static_cast&lt;CustomStationState*&gt; (st);
+  CustomWifiRemoteStation *station = static_cast&lt;CustomWifiRemoteStation*&gt; (st);
   station-&gt;m_consecutiveSuccess = 0;
-
-  // On packet drop, immediately fall back to lowest robust rate
+  // Step down rate upon failed transmission
   if (station-&gt;m_currentRateIndex &gt; 0) {
     station-&gt;m_currentRateIndex--;
   }
 }
+
+void CustomThresholdRateManager::DoReportFinalDataFailed (WifiRemoteStation *st) {}
+void CustomThresholdRateManager::DoReportRtsFailed (WifiRemoteStation *st) {}
+void CustomThresholdRateManager::DoReportRtsOk (WifiRemoteStation *st, double ctsSnr, WifiMode ctsMode, double rtsSnr) {}
+void CustomThresholdRateManager::DoReportFinalRtsFailed (WifiRemoteStation *st) {}
+void CustomThresholdRateManager::DoReportRxOk (WifiRemoteStation *st, double rxSnr, WifiMode txMode) {}
 
 } // namespace ns3</code></pre>
   </div>
@@ -6939,7 +7098,15 @@ CustomThresholdRateManager::DoReportDataFailed (WifiRemoteStation *st)
     <ul>
       <li><strong>Target Directory:</strong> <code>src/traffic-control/model/</code></li>
       <li><strong>Base Class:</strong> <code>ns3::QueueDisc</code></li>
-      <li><strong>Mandatory Overrides:</strong> <code>DoEnqueue(Ptr&lt;QueueDiscItem&gt; item)</code> and <code>DoDequeue()</code></li>
+      <li><strong>Mandatory Pure Virtual Overrides:</strong>
+        <ul>
+          <li><code>DoEnqueue(Ptr&lt;QueueDiscItem&gt; item)</code>: Enqueue logic or packet drop decision.</li>
+          <li><code>DoDequeue(void)</code>: Selects and extracts the next packet for transmission.</li>
+          <li><code>DoPeek(void)</code>: Inspects next packet without removing it from queue.</li>
+          <li><code>CheckConfig(void)</code>: Validates child queue discs and packet filters before simulation start.</li>
+          <li><code>InitializeParams(void)</code>: Initializes queue discipline runtime state.</li>
+        </ul>
+      </li>
     </ul>
 
     <h3>18.2 Custom Layer 3 IP Routing Protocol</h3>
@@ -6957,15 +7124,24 @@ CustomThresholdRateManager::DoReportDataFailed (WifiRemoteStation *st)
     <h3>18.3 Custom Layer 4 TCP Congestion Control</h3>
     <ul>
       <li><strong>Target Directory:</strong> <code>src/internet/model/</code> (e.g. <code>tcp-bbr.cc</code>, <code>tcp-cubic.cc</code>)</li>
-      <li><strong>Base Class:</strong> <code>ns3::TcpCongestionOps</code></li>
+      <li><strong>Base Class:</strong> <code>ns3::TcpCongestionOps</code> (or preferably subclass <code>ns3::TcpNewReno</code>)</li>
       <li><strong>Mandatory Overrides:</strong>
         <ul>
-          <li><code>PktsAcked(Ptr&lt;TcpSocketState&gt; tcb, uint32_t segmentsAcked, const Time&amp; rtt)</code>: Updates congestion window based on ACK round-trip timing.</li>
-          <li><code>CongestionAvoidance(Ptr&lt;TcpSocketState&gt; tcb, uint32_t segmentsAcked)</code>: Adjusts <code>tcb-&gt;m_cWnd</code> (Additive Increase).</li>
+          <li><code>GetName() const</code>: Returns unique congestion control algorithm name string.</li>
           <li><code>GetSsThresh(Ptr&lt;const TcpSocketState&gt; tcb, uint32_t bytesInFlight)</code>: Backoff multiplier upon packet drop.</li>
+          <li><code>Fork()</code>: Clones this algorithm instance for newly created socket connections.</li>
+          <li><code>CongestionAvoidance(Ptr&lt;TcpSocketState&gt; tcb, uint32_t segmentsAcked)</code>: Adjusts <code>tcb-&gt;m_cWnd</code>.</li>
         </ul>
       </li>
     </ul>
+    <div class="admonitionblock tip" style="margin-top: 10px;">
+      <table><tr>
+        <td class="icon"><div class="title">Tip for Custom TCP</div></td>
+        <td class="content">
+          <strong>Subclass TcpNewReno:</strong> Rather than implementing raw <code>TcpCongestionOps</code> from scratch, inherit from <code>TcpNewReno</code>. <code>TcpNewReno</code> provides pre-built implementations of <code>Fork()</code>, Slow Start, and basic Fast Recovery, letting you override only your novel congestion avoidance or loss recovery logic!
+        </td>
+      </tr></table>
+    </div>
   </div>
 </details>
 
@@ -6982,14 +7158,20 @@ CustomThresholdRateManager::DoReportDataFailed (WifiRemoteStation *st)
     </p>
 
     <pre><code class="language-cmake"># Inside src/wifi/CMakeLists.txt:
-target_sources(${libwifi} PRIVATE
-    model/rate-control/custom-threshold-rate-manager.cc
-    # ... other sources
-)
-
-target_include_directories(${libwifi} PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/model/rate-control/custom-threshold-rate-manager.h
-    # ... other headers
+# Register your new source files and headers within the build_lib macro:
+build_lib(
+    LIBNAME wifi
+    SOURCE_FILES
+        
+        model/rate-control/custom-threshold-rate-manager.cc
+    HEADER_FILES
+        
+        model/rate-control/custom-threshold-rate-manager.h
+    LIBRARIES_TO_LINK
+        
+        
+    TEST_SOURCES
+        test/custom-threshold-rate-manager-test.cc
 )</code></pre>
 
     <h3>19.2 Writing Automated Unit Tests</h3>
@@ -7013,9 +7195,9 @@ public:
 class CustomModelTestSuite : public TestSuite
 {
 public:
-  CustomModelTestSuite () : TestSuite ("custom-model-test-suite", UNIT)
+  CustomModelTestSuite () : TestSuite ("custom-model-test-suite", TestSuite::Type::UNIT)
   {
-    AddTestCase (new CustomModelTestCase, TestCase::QUICK);
+    AddTestCase (new CustomModelTestCase, TestCase::Duration::QUICK);
   }
 };
 
@@ -7071,7 +7253,7 @@ static CustomModelTestSuite g_customModelTestSuite;</code></pre>
           <li>Configure a PointToPoint link between Node 0 and Node 1 with <code>PointToPointHelper</code>.</li>
           <li>Install UDP Echo Server on Node 1 (port 9) and UDP Echo Client on Node 0 (packet size: 1024 bytes, interval: 1s, max packets: 5).</li>
           <li>Enable ASCII and PCAP tracing using <code>pointToPoint.EnablePcapAll ("warmup-p2p")</code>.</li>
-          <li>Execute the simulation and load the resulting <code>.pcap</code> trace file in Wireshark. Verify the 3-way application exchanges, Ethernet framing, IP headers, and UDP checksums.</li>
+          <li>Execute the simulation and load the resulting <code>.pcap</code> trace file in Wireshark. Verify the application exchanges, Point-to-Point Protocol (PPP) framing (or Ethernet framing in CSMA/Wi-Fi captures), IP headers, and UDP checksums.</li>
         </ol>
       </li>
       <li><strong>Expected Outcome:</strong> Understanding ns-3 event scheduling, node creation, address assignment, and Wireshark trace validation.</li>
@@ -7089,10 +7271,10 @@ static CustomModelTestSuite g_customModelTestSuite;</code></pre>
           <li>At $t = 30.0\text{s}$, increase the UDP rate to $R_2$ to congest 100% of the bottleneck link capacity.</li>
           <li>Hook into the TCP socket's <code>CongestionWindow</code> trace source using <code>MakeCallback</code> to record cwnd values over time.</li>
           <li>Plot $t$ vs. $\text{cwnd}$ using Matplotlib or Gnuplot. Identify and label Slow Start, Congestion Avoidance, Fast Retransmit, and Fast Recovery phases.</li>
-          <li>Repeat the simulation across TCP variants (Tahoe, Reno, NewReno) using <code>Config::SetDefault ("ns3::TcpL4Protocol::SocketType", TypeIdValue (TcpNewReno::GetTypeId ()))</code>.</li>
+          <li>Repeat the simulation across supported TCP variants (<code>TcpNewReno</code>, <code>TcpLinuxReno</code>, and <code>TcpCubic</code>) using <code>Config::SetDefault ("ns3::TcpL4Protocol::SocketType", TypeIdValue (TcpNewReno::GetTypeId ()))</code>. (Note: ns-3 has no TCP Tahoe model; classic RFC Reno is represented by <code>TcpLinuxReno</code>).</li>
         </ol>
       </li>
-      <li><strong>Expected Outcome:</strong> Clear graphical distinction showing Tahoe's harsh drop to $1\text{ MSS}$ on loss vs. Reno/NewReno's Fast Recovery halving behavior.</li>
+      <li><strong>Expected Outcome:</strong> Clear graphical distinction showing TCP congestion window dynamics, Slow Start exponential growth, and Fast Recovery / Congestion Avoidance across modern congestion control algorithms.</li>
     </ul>
 
     <h3>Lab 1.3: TCP and Router Queues (Bufferbloat & Optimal cwnd)</h3>
@@ -7323,9 +7505,9 @@ static CustomModelTestSuite g_customModelTestSuite;</code></pre>
           <li>The <strong>Queueing Discipline (Qdisc)</strong> inside the <code>TrafficControlLayer</code> (e.g. <code>FqCoDel</code>, <code>PFifoFast</code>, <code>RedQueueDisc</code>).</li>
           <li>The <code>NetDevice</code>'s own internal hardware queue.</li>
         </ol>
-        <p><em>The Golden Rule:</em> The <code>TrafficControlLayer</code> checks if the <code>NetDevice</code> queue has space before pushing. Therefore, in standard configurations, <strong>all queuing drops occur at the Traffic Control Layer; the NetDevice queue itself never drops packets!</strong></p>
+        <p><em>Dual-Queue Mechanics:</em> The <code>TrafficControlLayer</code> checks whether the underlying <code>NetDevice</code> queue has space before pushing packets. For standard point-to-point and CSMA devices with root Qdiscs (such as FqCoDel), egress buffer drops occur primarily in the Traffic Control Layer. In wireless Wi-Fi devices, drops occur in the MAC layer (tracked via <code>DroppedMpdu</code> on retry-limit or lifetime expiry) and PHY layer. Furthermore, if a Qdisc is uninstalled, drops occur directly in the <code>NetDevice</code> queue.</p>
       </li>
-      <li><strong>3. Lazy Packet Payload Mechanics:</strong> A <code>Packet</code> in ns-3 allocates memory lazily. As long as applications do not explicitly fill or parse payload bytes, the packet size is represented as an integer tag, drastically speeding up simulation time and conserving RAM.</li>
+      <li><strong>3. Virtual Zero-Filled Packet Payloads:</strong> A <code>Packet</code> in ns-3 represents unwritten application data as a zero-filled virtual region in its internal buffer, avoiding unnecessary heap memory allocations while maintaining accurate serialization delays. (This is distinct from ns-3 <em>Packet Tags</em> and <em>Byte Tags</em>, which are separate metadata structures).</li>
     </ul>
 
     <h3>Hands-On Verification Exercise</h3>
